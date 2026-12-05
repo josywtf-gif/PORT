@@ -1,0 +1,22 @@
+{
+  "android/app/src/main/java/com/nx/android/feature/settings/SettingsScreen.kt": [
+    {
+      "old": "    LaunchedEffect(section) { scroll.scrollTo(0) }",
+      "replacement": "    var expanded by remember { mutableStateOf(setOf<SettingsSection>()) }"
+    },
+    {
+      "old": "            Column(Modifier.fillMaxSize()) {\n                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),\n                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {\n                    SettingsSection.entries.filter { it != SettingsSection.AGENT }.forEach { sectionItem ->\n                        TextButton(onClick = { onSelectSection(sectionItem) }) {\n                            Text(stringResource(sectionItem.title),\n                                color = if (sectionItem == section) NxPalette.Cream else NxPalette.Unbuilt)\n                        }\n                    }\n                }\n                Column(\n                    Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll),\n                    verticalArrangement = Arrangement.spacedBy(2.dp),\n                ) {\n                    when (section) {\n                        SettingsSection.ENVIRONMENT -> EnvironmentSection(ob, build, actions, onRequest)\n                        SettingsSection.STORAGE -> StorageSection(storageViewModel)\n                        SettingsSection.BUILD_CORES -> BuildCoresSection(onOpenCommunity = onOpenCommunity)\n                        SettingsSection.DRIVERS -> DriversSection(drivers, driverRepository, actions, onRequest, onDrivers)\n                        SettingsSection.AGENT -> EnvironmentSection(ob, build, actions, onRequest)\n                        SettingsSection.UPDATES -> PortUpdatesSection(update, actions)\n                        SettingsSection.ABOUT -> AboutSection(ob, actions)\n                    }\n                }\n            }",
+      "replacement": "            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(8.dp)) {\n                SettingsSection.entries.filter { it != SettingsSection.UPDATES && it != SettingsSection.AGENT }.forEach { s ->\n                    val open = s in expanded\n                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(NxPalette.Background)) {\n                        Row(Modifier.fillMaxWidth().clickable { expanded = if (open) expanded - s else expanded + s }.padding(16.dp),\n                            verticalAlignment = Alignment.CenterVertically) {\n                            Text(stringResource(s.title), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)\n                            Text(if (open) \"−\" else \"+\")\n                        }\n                        if (open) Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {\n                            when (s) {\n                                SettingsSection.ENVIRONMENT -> EnvironmentSection(ob, build, actions, onRequest)\n                                SettingsSection.STORAGE -> StorageSection(storageViewModel)\n                                SettingsSection.BUILD_CORES -> BuildCoresSection(onOpenCommunity = onOpenCommunity)\n                                SettingsSection.DRIVERS -> DriversSection(drivers, driverRepository, actions, onRequest, onDrivers)\n                                SettingsSection.ABOUT -> AboutSection(ob, actions)\n                                else -> Unit\n                            }\n                        }\n                    }\n                }\n            }\n            UpdateCheckRow(update)"
+    },
+    {
+      "old": "    val modes = AppLocale.Mode.entries.toList()\n    ChoiceRow(\n        title = stringResource(R.string.set_language_title),\n        value = languageLabel(locale.mode),\n        note = stringResource(R.string.set_language_note),\n        onPrev = { locale.pick(step(modes, locale.mode, -1)) },\n        onNext = { locale.pick(step(modes, locale.mode, +1)) },\n    )\n",
+      "replacement": "    InfoRow(title = \"Язык интерфейса\", value = \"Русский\")\n"
+    }
+  ],
+  "android/app/src/main/java/com/nx/android/data/AppLocale.kt": [
+    {
+      "old": "    val locale: Locale? get() = when (mode) {\n        Mode.SYSTEM -> null\n        Mode.ZH -> Locale.SIMPLIFIED_CHINESE\n        Mode.EN -> Locale.US\n    }",
+      "replacement": "    val locale: Locale? get() = Locale(\"ru\", \"RU\")"
+    }
+  ]
+}
