@@ -1,16 +1,4 @@
 {
-  "porter/pipeline.py": [
-    {
-      "old": "        self.pull_captures()",
-      "replacement": "        from porter.port_capture_import import import_captures\n        imported = import_captures(self.o.folder, self.g.id, self.aw / 'captured_shaders')\n        if imported: say(f'PORT: imported {imported} captured shaders')\n        self.pull_captures()"
-    }
-  ],
-  "porter/phone_port.py": [
-    {
-      "old": "            self.pull_captures()",
-      "replacement": "            from porter.port_capture_import import import_captures\n            imported = import_captures(self.o.folder, self.g.id, self.aw / 'captured_shaders')\n            if imported: say(f'PORT: imported {imported} captured shaders')\n            self.pull_captures()"
-    }
-  ],
   "nxnative/dm/host/hle_audio.c": [
     {
       "old": "uint64_t wd_n, wd_t;",
