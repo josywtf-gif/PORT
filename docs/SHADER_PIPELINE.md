@@ -30,3 +30,5 @@ An explicit retry or re-selection of a driver forces a new preparation. Interrup
 
 ## Consolidation
 The shader-quality patch is the single owner of translator checkpoints and semantic validation; compiler-upgrades owns toolchain packaging and extended readers. Mod export currently uses the fail-closed shader audit, not automatic translation of novel mod shaders (the proposed prepare entry point did not exist). Do not advertise automatic compilation of arbitrary mod shaders.
+
+The manifest process/visibility edits are owned only by full-apk.json. Validated captures may now fill missing expected static keys before the completeness check. Checkpoints include the helper and host identity and are trimmed to 2 GiB after translation. This is a per-game budget, not a limit on the extracted game resources.

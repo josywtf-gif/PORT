@@ -1,12 +1,1 @@
-{
-  "nxnative/dm/android/apk/mkapk.py": [
-    {
-      "old": "    'theme': 0x01010000, 'label':",
-      "replacement": "    'process': 0x01010011, 'theme': 0x01010000, 'label':"
-    },
-    {
-      "old": "('activity', [(True, 'name', ARGS.activity), (True, 'exported', True), (True, 'configChanges', ('hex', CONFIG_CHANGES))] +",
-      "replacement": "('activity', [(True, 'name', ARGS.activity), (True, 'exported', ARGS.activity != 'org.port.game.GameActivity'), (True, 'configChanges', ('hex', CONFIG_CHANGES))] + ([(True, 'process', ':game')] if ARGS.activity == 'org.port.game.GameActivity' else []) +"
-    }
-  ]
-}
+{}

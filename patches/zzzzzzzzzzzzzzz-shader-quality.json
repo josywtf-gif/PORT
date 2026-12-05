@@ -39,19 +39,11 @@
   ],
   "porter/phone_port.py": [
     {
-      "old": "'shader_products.py', 'port_shader_inventory.py',",
-      "replacement": "'shader_products.py', 'port_shader_inventory.py', 'port_shader_cache.py',"
-    },
-    {
       "old": "        key = input_key()\n        published_report",
       "replacement": "        from port_shader_cache import validator_path\n        validator = Path(validator_path())\n        original_input_key = input_key\n        def input_key():\n            return nsp.fingerprint(original_input_key(), ('files', [validator]))\n        key = input_key()\n        published_report"
     }
   ],
   "porter/pipeline.py": [
-    {
-      "old": "'shader_products.py', 'port_shader_inventory.py',",
-      "replacement": "'shader_products.py', 'port_shader_inventory.py', 'port_shader_cache.py',"
-    },
     {
       "old": "        key = input_key()\n        published_report",
       "replacement": "        from port_shader_cache import validator_path\n        validator = Path(validator_path())\n        original_input_key = input_key\n        def input_key():\n            return nsp.fingerprint(original_input_key(), ('files', [validator]))\n        key = input_key()\n        published_report"

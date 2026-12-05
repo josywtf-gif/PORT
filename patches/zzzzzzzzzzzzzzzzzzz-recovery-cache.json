@@ -1,0 +1,12 @@
+{
+  "nxnative/dm/android/tools/shader_vk.py": [
+    {
+      "old": "    cap = {k: v for k, v in captured(a.capture).items() if k not in loc}",
+      "replacement": "    cap = {k: v for k, v in captured(a.capture).items() if k not in loc}\n    recovered = missing.intersection(cap)\n    if recovered: print(f'PORT: recovered {len(recovered)} expected shader keys from validated captures', flush=True)\n    missing -= recovered\n    if missing: raise ValueError(f'{len(missing)} expected shaders absent from resources and captures: {\", \".join(sorted(missing)[:12])}')"
+    },
+    {
+      "old": "    if a.report:\n        with open(a.report, 'w', encoding='utf-8') as f: json.dump(dict(schema=1, expected=expected, failed=failed), f)",
+      "replacement": "    cache.prune()\n    if a.report:\n        with open(a.report, 'w', encoding='utf-8') as f: json.dump(dict(schema=1, expected=expected, failed=failed, semantic_validation='vulkan1.1'), f)"
+    }
+  ]
+}
