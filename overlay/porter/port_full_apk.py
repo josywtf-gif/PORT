@@ -279,3 +279,26 @@ def validate_shader_bundle(path):
                 raise ValueError("invalid DMSV shader record")
             previous = key
     return count
+
+def validate_shader_inventory(bundle, report):
+    """Do not publish a standalone game with known omitted shaders or a stale report."""
+    import json
+    report = json.loads(Path(report).read_text(encoding="utf-8"))
+    if report.get("schema") != 1 or not isinstance(report.get("expected"), list) or not isinstance(report.get("failed"), list):
+        raise ValueError("invalid shader inventory; rebuild the game")
+    expected = {}
+    for key, stage in report["expected"]:
+        if not isinstance(key, str) or len(key) != 16 or type(stage) is not int or not 0 <= stage <= 5:
+            raise ValueError("invalid shader identity")
+        key = int(key, 16)
+        if key in expected: raise ValueError("duplicate expected shader")
+        expected[key] = stage
+    if report["failed"]:
+        raise ValueError(f"{len(report['failed'])} shaders failed translation; see the compilation log")
+    with Path(bundle).open("rb") as f:
+        _, _, count = struct.unpack("<4sII", f.read(12))
+        if count != len(expected): raise ValueError("shader inventory count mismatch")
+        for _ in range(count):
+            key, stage, *_ = struct.unpack("<Q6I", f.read(32))
+            if expected.pop(key, None) != stage: raise ValueError("shader inventory identity mismatch")
+    if expected: raise ValueError("missing shader keys")
