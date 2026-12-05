@@ -1,0 +1,44 @@
+{
+  "porter/pipeline.py": [
+    {
+      "old": "        self.pull_captures()",
+      "replacement": "        from porter.port_capture_import import import_captures\n        imported = import_captures(self.o.folder, self.g.id, self.aw / 'captured_shaders')\n        if imported: say(f'PORT: imported {imported} captured shaders')\n        self.pull_captures()"
+    }
+  ],
+  "porter/phone_port.py": [
+    {
+      "old": "            self.pull_captures()",
+      "replacement": "            from porter.port_capture_import import import_captures\n            imported = import_captures(self.o.folder, self.g.id, self.aw / 'captured_shaders')\n            if imported: say(f'PORT: imported {imported} captured shaders')\n            self.pull_captures()"
+    }
+  ],
+  "nxnative/dm/host/hle_audio.c": [
+    {
+      "old": "uint64_t wd_n, wd_t;",
+      "replacement": "uint64_t wd_n, wd_t; int wd_starting;"
+    },
+    {
+      "old": "a->wd_t = now;\n    if (!st)",
+      "replacement": "a->wd_t = now_ns(); a->wd_starting = 1;\n    if (!st)"
+    },
+    {
+      "old": "if (a->backend == BK_AU && n != a->wd_n) a->retry_ms = 0;",
+      "replacement": "if (a->backend == BK_AU && n != a->wd_n) { a->retry_ms = 0; a->wd_starting = 0; }"
+    },
+    {
+      "old": "t - a->wd_t > WD_STALL_MS * 1000000ull",
+      "replacement": "t >= a->wd_t && t - a->wd_t > (a->wd_starting ? 750ull : WD_STALL_MS) * 1000000ull"
+    }
+  ],
+  "nxnative/dm/android/gfx_vk_tex.c": [
+    {
+      "old": "buffer texture at a misaligned offset (%llu, not a multiple of %llu; format %#x, %u elements): direct GPU buffer view created",
+      "replacement": "buffer texture at offset %llu (legacy alignment %llu; format %#x, %u elements): valid single-texel GPU view"
+    }
+  ],
+  "porter/export_apk.py": [
+    {
+      "old": "    if icon.is_file(): args += ['--icon', str(icon)]",
+      "replacement": "    if icon.is_file(): args += ['--icon', str(icon)]\n    if bootstrap:\n        # Optional user-supplied game screenshot, not a synthetic screenshot.\n        for candidate in (data / 'port-background.jpg', data / 'port-background.png'):\n            if candidate.is_file() and 0 < candidate.stat().st_size <= 8 * 1024**2:\n                args += ['--asset', f'{candidate.name}={candidate}']\n                break"
+    }
+  ]
+}

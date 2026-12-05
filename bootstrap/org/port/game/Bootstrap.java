@@ -19,13 +19,56 @@ public class Bootstrap extends Activity {
     private ProgressBar bar;
     private TextView message;
     private volatile boolean closed;
+    private int shownProgress;
+    private android.animation.ValueAnimator progressAnim;
     @Override public void onCreate(Bundle b) {
         super.onCreate(b);
-        LinearLayout l = new LinearLayout(this);
-        l.setOrientation(LinearLayout.VERTICAL); l.setPadding(40,40,40,40);
-        message = new TextView(this); message.setText("PORT — подготовка игры");
-        bar = new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal); bar.setMax(100);
-        l.addView(message); l.addView(bar); setContentView(l);
+        getWindow().getDecorView().setSystemUiVisibility(5894);
+        android.widget.FrameLayout page=new android.widget.FrameLayout(this);
+        page.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR,new int[]{0xff142b24,0xff101416,0xff080c0e}));
+        android.widget.ImageView art=new android.widget.ImageView(this);
+        art.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+        try {
+            android.graphics.Bitmap image=null;
+            for(String name:new String[]{"port-background.jpg","port-background.png"}) {
+                try(InputStream in=getAssets().open(name)) {
+                    android.graphics.BitmapFactory.Options o=new android.graphics.BitmapFactory.Options();
+                    o.inSampleSize=2; image=android.graphics.BitmapFactory.decodeStream(in,null,o);
+                } catch(IOException ignored) {}
+                if(image!=null) break;
+            }
+            if(image!=null) art.setImageBitmap(image);
+            else art.setImageDrawable(getPackageManager().getApplicationIcon(getApplicationInfo()));
+            if(android.os.Build.VERSION.SDK_INT>=31) art.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(28,28,android.graphics.Shader.TileMode.CLAMP));
+            else art.setAlpha(0.35f);
+            page.addView(art,new android.widget.FrameLayout.LayoutParams(-1,-1));
+        } catch(Exception ignored) {}
+        android.view.View shade=new android.view.View(this);
+        shade.setBackgroundColor(0xa900080b);
+        page.addView(shade,new android.widget.FrameLayout.LayoutParams(-1,-1));
+        LinearLayout l=new LinearLayout(this);
+        l.setOrientation(LinearLayout.VERTICAL); l.setGravity(android.view.Gravity.CENTER);
+        int pad=dp(28); l.setPadding(pad,pad,pad,pad);
+        TextView title=new TextView(this);
+        title.setText(getApplicationInfo().loadLabel(getPackageManager()));
+        title.setTextSize(25); title.setTextColor(0xfff1f8f4);
+        title.setTypeface(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.BOLD);
+        title.setGravity(android.view.Gravity.CENTER);
+        l.addView(title,new LinearLayout.LayoutParams(-1,-2));
+        message=new TextView(this); message.setText("Подготовка игрового кеша…");
+        message.setTextColor(0xffb6c8c0); message.setTextSize(15);
+        message.setGravity(android.view.Gravity.CENTER); message.setPadding(0,dp(16),0,dp(14));
+        l.addView(message,new LinearLayout.LayoutParams(-1,-2));
+        bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+        bar.setMax(100); bar.setProgressTintList(android.content.res.ColorStateList.valueOf(0xff6ed8a3));
+        bar.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff35443e));
+        l.addView(bar,new LinearLayout.LayoutParams(-1,dp(12)));
+        TextView note=new TextView(this); note.setText("Не закрывайте игру до завершения подготовки");
+        note.setTextColor(0xff98a9a2); note.setTextSize(12); note.setGravity(android.view.Gravity.CENTER);
+        note.setPadding(0,dp(16),0,0); l.addView(note,new LinearLayout.LayoutParams(-1,-2));
+        int width=Math.min(getResources().getDisplayMetrics().widthPixels-dp(40),dp(520));
+        android.widget.FrameLayout.LayoutParams center=new android.widget.FrameLayout.LayoutParams(width,-2,android.view.Gravity.CENTER);
+        page.addView(l,center); setContentView(page);
         new Thread(() -> {
             try {
                 File root;
@@ -43,7 +86,17 @@ public class Bootstrap extends Activity {
             }
         },"port-extract").start();
     }
-    @Override protected void onDestroy() { closed=true; super.onDestroy(); }
+    private int dp(int n) { return Math.round(n*getResources().getDisplayMetrics().density); }
+    private void progress(int value) {
+        if(closed) return;
+        if(progressAnim!=null) progressAnim.cancel();
+        progressAnim=android.animation.ValueAnimator.ofInt(shownProgress,value);
+        progressAnim.setDuration(180);
+        progressAnim.addUpdateListener(a->{ shownProgress=(Integer)a.getAnimatedValue(); bar.setProgress(shownProgress); });
+        progressAnim.start();
+        message.setText("Распаковка игрового кеша: "+value+"%");
+    }
+    @Override protected void onDestroy() { closed=true; if(progressAnim!=null) progressAnim.cancel(); super.onDestroy(); }
     private static String text(InputStream in) throws IOException {
         try(InputStream s=in; ByteArrayOutputStream o=new ByteArrayOutputStream()) {
             byte[] b=new byte[4096]; int n;
@@ -89,7 +142,7 @@ public class Bootstrap extends Activity {
                                 done+=n; if(done>total) throw new IOException("Cache exceeds manifest size");
                                 o.write(buf,0,n);
                                 int p=total==0?100:(int)(100*done/total);
-                                if(p!=last) { last=p; final int q=p; runOnUiThread(()->{bar.setProgress(q);message.setText("Распаковка кэша: "+q+"%");}); }
+                                if(p!=last) { last=p; final int q=p; runOnUiThread(()->progress(q)); }
                             }
                         }
                     }
@@ -101,6 +154,21 @@ public class Bootstrap extends Activity {
             StringBuilder hex=new StringBuilder(); for(byte v:digest.digest()) hex.append(String.format(Locale.ROOT,"%02x",v&255));
             if(done!=total || !hex.toString().equals(meta[1]) || !new File(stage,"mods").isDirectory()
                 || !new File(stage,"RomFS").isDirectory()) throw new IOException("Cache verification failed");
+            // Preserve runtime products across APK updates; the native cache reader checks the driver identity.
+            // Copy only bounded, explicitly named products, never old game resources.
+            for(String name:new String[]{"vk_pipeline_cache.bin"}) {
+                File old=new File(root,name);
+                if(old.isFile()&&old.length()<=256L*1024*1024)
+                    try { Files.copy(old.toPath(),new File(stage,name).toPath(),StandardCopyOption.REPLACE_EXISTING); } catch(IOException ignored) {}
+            }
+            File[] captures=new File(root,"captured_shaders").listFiles((dir,name)->name.matches("[0-9a-f]{16}\\.bin"));
+            if(captures!=null&&captures.length<=8192) {
+                File target=new File(stage,"captured_shaders"); target.mkdirs(); long bytes=0;
+                for(File f:captures) {
+                    if(!f.isFile()||f.length()<12||f.length()>16L*1024*1024||(bytes+=f.length())>256L*1024*1024) continue;
+                    Files.copy(f.toPath(),new File(target,f.getName()).toPath(),StandardCopyOption.REPLACE_EXISTING);
+                }
+            }
             File oldSettings=new File(root,"settings.txt");
             if(oldSettings.isFile()) Files.copy(oldSettings.toPath(),new File(stage,"settings.txt").toPath(),StandardCopyOption.REPLACE_EXISTING);
             File env=new File(stage,"env.txt");
