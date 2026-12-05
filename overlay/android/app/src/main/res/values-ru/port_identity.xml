@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="port_section_updates">Обновления</string>
+    <string name="port_developer">Разработчик</string>
+    <string name="update_available">Доступна новая версия: %1$s</string>
+    <string name="update_your_version">Установлена версия %1$s</string>
+    <string name="update_later">Позже</string>
+    <string name="update_check">Проверить обновления</string>
+    <string name="update_check_hint">Проверка официальных релизов PORT на GitHub.</string>
+    <string name="update_checking">Проверка…</string>
+    <string name="update_up_to_date">Установлена последняя версия.</string>
+    <string name="update_failed">Не удалось проверить обновления. Проверьте подключение к интернету.</string>
+    <string name="update_download">Обновить</string>
+</resources>

@@ -1,0 +1,108 @@
+{
+  "android/app/src/main/java/com/nx/android/feature/settings/SettingsScreen.kt": [
+    {
+      "old": "    ABOUT(R.string.set_section_about),",
+      "replacement": "    UPDATES(R.string.port_section_updates),\n    ABOUT(R.string.set_section_about),"
+    },
+    {
+      "old": "                        SettingsSection.ABOUT -> AboutSection(ob, update, actions)",
+      "replacement": "                        SettingsSection.UPDATES -> PortUpdatesSection(update, actions)\n                        SettingsSection.ABOUT -> AboutSection(ob, actions)"
+    },
+    {
+      "old": "private fun AboutSection(ob: OnboardingState, update: UpdateViewModel, actions: AppActions)",
+      "replacement": "private fun AboutSection(ob: OnboardingState, actions: AppActions)"
+    },
+    {
+      "old": "    // 有没有新版本：玩家自己查一次，结果当场摆出来\n    UpdateCheckRow(update)\n    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))",
+      "replacement": "    InfoRow(title = stringResource(R.string.port_developer), value = \"josywtf\")\n    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))"
+    },
+    {
+      "old": "/** 语言那一行中间的值：当前是哪一档 */",
+      "replacement": "@Composable\nprivate fun PortUpdatesSection(update: UpdateViewModel, actions: AppActions) {\n    val ctx = LocalContext.current\n    InfoRow(title = stringResource(R.string.set_version), value = actions.version())\n    InfoRow(title = \"GitHub\", value = \"josywtf-gif/PORT\", onClick = { openRepo(ctx) })\n    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))\n    UpdateCheckRow(update, modifier = Modifier.fillMaxWidth())\n}\n\n/** 语言那一行中间的值：当前是哪一档 */"
+    }
+  ],
+  "android/app/src/main/java/com/nx/android/app/AppRoot.kt": [
+    {
+      "old": "            UpdatePopup(updateViewModel)",
+      "replacement": "            if (!settingsOpen) UpdatePopup(updateViewModel)"
+    }
+  ],
+  "android/app/src/main/java/com/nx/android/feature/updates/UpdateUi.kt": [
+    {
+      "old": "            UpdatePhase.AVAILABLE ->\n                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {\n                    Text(stringResource(R.string.update_available, state.latest),\n                         style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold,\n                         modifier = Modifier.weight(1f))\n                    PortUpdateButton(state.latest)\n                }",
+      "replacement": "            UpdatePhase.AVAILABLE ->\n                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {\n                    Text(stringResource(R.string.update_available, state.latest),\n                         style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)\n                    if (state.notes.isNotBlank()) ReleaseNotes(state.notes)\n                    PortUpdateButton(state.latest)\n                }"
+    }
+  ],
+  "android/app/src/main/java/com/nx/android/data/UpdateChecker.kt": [
+    {
+      "old": "private const val UA = \"nx2arm\"",
+      "replacement": "private const val UA = \"PORT\""
+    }
+  ],
+  "android/app/src/main/res/values/strings.xml": [
+    {
+      "old": "    <string name=\"phantom_notify_title\">nx2android: Wireless debugging pairing</string>",
+      "replacement": "    <string name=\"phantom_notify_title\">PORT: Wireless debugging pairing</string>"
+    },
+    {
+      "old": "    <string name=\"oss_notice_body\">This app (nx2Arm) is free software under GPL-3.0-or-later, and its source is public on GitHub.\\n\\nAnyone may redistribute it under those terms, with its source; downloading it from the repository costs nothing.\\n\\nIf you paid for this app, please ask the seller for a refund.</string>",
+      "replacement": "    <string name=\"oss_notice_body\">This app (PORT) is free software under GPL-3.0-or-later, and its source is public on GitHub.\\n\\nAnyone may redistribute it under those terms, with its source; downloading it from the repository costs nothing.\\n\\nIf you paid for this app, please ask the seller for a refund.</string>"
+    },
+    {
+      "old": "    <string name=\"build_core_submit_hint\">Fixed a game? Contribute your build pack to nx2a-config-packages and help more players ↗</string>",
+      "replacement": "    <string name=\"build_core_submit_hint\">Export a build configuration for your own projects.</string>"
+    },
+    {
+      "old": "    <string name=\"build_core_base_version\">fits nx2Arm %1$s</string>",
+      "replacement": "    <string name=\"build_core_base_version\">fits PORT %1$s</string>"
+    },
+    {
+      "old": "    <string name=\"update_check_hint\">The app looks on the release page for a newer version.</string>",
+      "replacement": "    <string name=\"update_check_hint\">Check official PORT releases on GitHub.</string>"
+    },
+    {
+      "old": "    <string name=\"faq_github_name\">nx2Arm · GitHub</string>",
+      "replacement": "    <string name=\"faq_github_name\">PORT · GitHub</string>"
+    },
+    {
+      "old": "    <string name=\"community_base_mismatch\">Adapts to nx2Arm %1$s</string>",
+      "replacement": "    <string name=\"community_base_mismatch\">Adapts to PORT %1$s</string>"
+    }
+  ],
+  "android/app/src/main/res/values-zh/strings.xml": [
+    {
+      "old": "    <string name=\"phantom_notify_title\">nx2android：无线调试配对</string>",
+      "replacement": "    <string name=\"phantom_notify_title\">PORT：无线调试配对</string>"
+    },
+    {
+      "old": "    <string name=\"oss_notice_body\">本应用（nx2Arm）是 GPL-3.0-or-later 协议下的自由软件，源码公开在 GitHub 上。\\n\\n任何人都可以在遵守该协议（并附源码）的前提下转发它；从仓库下载不需要任何费用。\\n\\n如果你是花钱购买的，请立即联系卖家退款退货。</string>",
+      "replacement": "    <string name=\"oss_notice_body\">本应用（PORT）是 GPL-3.0-or-later 协议下的自由软件，源码公开在 GitHub 上。\\n\\n任何人都可以在遵守该协议（并附源码）的前提下转发它；从仓库下载不需要任何费用。\\n\\n如果你是花钱购买的，请立即联系卖家退款退货。</string>"
+    },
+    {
+      "old": "    <string name=\"build_core_submit_hint\">修好了游戏？欢迎把构建包提交到 nx2a-config-packages，帮到更多玩家 ↗</string>",
+      "replacement": "    <string name=\"build_core_submit_hint\">导出构建配置以供自己的项目使用。</string>"
+    },
+    {
+      "old": "    <string name=\"build_core_base_version\">适配 nx2Arm %1$s</string>",
+      "replacement": "    <string name=\"build_core_base_version\">适配 PORT %1$s</string>"
+    },
+    {
+      "old": "    <string name=\"update_check_hint\">App 会在 release 页上看看有没有更新的版本。</string>",
+      "replacement": "    <string name=\"update_check_hint\">检查 GitHub 上的 PORT 正式发布版本。</string>"
+    },
+    {
+      "old": "    <string name=\"faq_github_name\">nx2Arm · GitHub</string>",
+      "replacement": "    <string name=\"faq_github_name\">PORT · GitHub</string>"
+    },
+    {
+      "old": "    <string name=\"community_base_mismatch\">适配 nx2Arm %1$s 版本</string>",
+      "replacement": "    <string name=\"community_base_mismatch\">适配 PORT %1$s 版本</string>"
+    }
+  ],
+  "android/app/src/main/java/com/nx/android/domain/UpdateVersion.kt": [
+    {
+      "old": "package com.nx.android.domain\n\n/**\n * The fork's own version: the upstream base it carries, the stage of the pre-release, and that stage's\n * number.\n *\n *     v0.3.0-alpha02   the upstream base 0.3.0, the fork's second alpha\n *     v0.3.0           the upstream base 0.3.0, released\n *     v0.3-android     the fork's first alpha, in the writing the first release used (read, not written)\n *\n * The app only looks at the releases of this repository; another shape is not a release of ours and is\n * not read. Free of Android, so the tests run on the JVM.\n */\n\n/** How far along the base the fork is: the pre-release stages first, the released one last */\nenum class Stage(val rank: Int) {\n    ALPHA(0), BETA(1), RC(2), FINAL(3);\n\n    companion object {\n        /** The stage a name gives; null when the name is not a stage */\n        fun of(name: String): Stage? = when (name.lowercase()) {\n            \"alpha\" -> ALPHA\n            \"beta\" -> BETA\n            \"rc\" -> RC\n            \"\" -> FINAL\n            else -> null\n        }\n    }\n}\n\n/**\n * A version of the fork. The base is the upstream version the line carries (0.3.0), the stage says how far\n * along that base it is (an alpha, a beta, a release candidate, or released), and the number says which one\n * of that stage (the second alpha).\n */\ndata class ForkVersion(\n    val major: Int,\n    val minor: Int,\n    val patch: Int,\n    val stage: Stage = Stage.FINAL,\n    val stageNumber: Int = 0,\n) : Comparable<ForkVersion> {\n\n    override fun compareTo(other: ForkVersion): Int {\n        val byBase = compareValuesBy(this, other, ForkVersion::major, ForkVersion::minor, ForkVersion::patch)\n        if (byBase != 0) return byBase\n        val byStage = stage.rank - other.stage.rank\n        if (byStage != 0) return byStage\n        return stageNumber - other.stageNumber\n    }\n\n    /** The canonical writing: what the app remembers and what the notice shows */\n    override fun toString(): String = \"$major.$minor.$patch\" +\n        if (stage == Stage.FINAL) \"\" else \"-${stage.name.lowercase()}${stageNumber.toString().padStart(2, '0')}\"\n}\n\nobject UpdateVersion {\n\n    /** The fork's own page on GitHub: the source, the issues and the releases all live there */\n    const val REPO_URL = \"https://github.com/josywtf-gif/PORT\"\n\n    /** The release page of the fork: it redirects to the newest release's tag */\n    const val RELEASES_LATEST_URL = \"$REPO_URL/releases/latest\"\n\n    /**\n     * The feed of the fork's releases (Atom): a plain page, no API and no rate limit. Every entry carries a\n     * release's tag and its own notes (the release's text, already rendered into HTML).\n     */\n    const val RELEASES_FEED_URL = \"$REPO_URL/releases.atom\"\n\n    /** The fork's own shape: the base with a stage on it (v0.3.0-alpha02), or the base alone (v0.3.0) */\n    private val TAG = Regex(\"^v?(\\\\d+)\\\\.(\\\\d+)\\\\.(\\\\d+)(?:-([a-z]+)(\\\\d+))?$\", RegexOption.IGNORE_CASE)\n\n    /** The shape the first release was written in (v0.3-android) */\n    private val LEGACY = Regex(\"^v?(\\\\d+)\\\\.(\\\\d+)-android(?:\\\\.\\\\d+)?$\", RegexOption.IGNORE_CASE)\n\n    /**\n     * A tag read as a version; null when it is not the fork's shape. The first release's own writing is\n     * read as the base's first alpha, so it is older than the alphas that came after it.\n     */\n    fun parse(text: String): ForkVersion? {\n        val t = text.trim()\n        TAG.matchEntire(t)?.let { m ->\n            val stage = Stage.of(m.groupValues[4]) ?: return null\n            return ForkVersion(\n                m.groupValues[1].toInt(),\n                m.groupValues[2].toInt(),\n                m.groupValues[3].toInt(),\n                stage,\n                m.groupValues[5].takeIf { it.isNotEmpty() }?.toInt() ?: 0,\n            )\n        }\n        LEGACY.matchEntire(t)?.let { m ->\n            return ForkVersion(\n                m.groupValues[1].toInt(),\n                m.groupValues[2].toInt(),\n                0,\n                Stage.ALPHA,\n                1,\n            )\n        }\n        return null\n    }\n\n    /**\n     * The app's own version: the same shapes a release's tag can have. The older builds carry the plain\n     * X.Y.Z in their versionName (0.1.0) and the first release carried 0.3-android - both are read, so an\n     * app from before knows what the releases are like.\n     */\n    fun parseOwn(text: String): ForkVersion? = parse(text)\n\n    /**\n     * The tag out of the address the release page ended at: its last piece, without the leading \"v\".\n     * Null when the address holds no tag of ours (the page moved, the repository itself answered, or the\n     * tag is written in another shape) - the app would rather stay quiet than nag.\n     */\n    fun tagFromUrl(url: String): String? {\n        val last = url.trim().trimEnd('/').substringAfterLast('/')\n        if (last.isEmpty()) return null\n        val tag = if (last.length > 1 && last[0] == 'v' && last[1].isDigit()) last.substring(1) else last\n        return if (parse(tag) != null) tag else null\n    }\n\n    /**\n     * Whether the release is newer than what the app has. Numbers, not strings: \"0.10\" is newer than\n     * \"0.9\", and a release that is older than the app (a build ahead of the releases) is not an update.\n     * Anything unreadable is not an update either - the app would rather stay quiet than nag.\n     */\n    fun isNewer(release: String, mine: String): Boolean {\n        val r = parse(release) ?: return false\n        val m = parseOwn(mine) ?: return false\n        return r > m\n    }\n}\n",
+      "replacement": "package com.nx.android.domain\n\n/**\n * the PORT version: the version base it carries, the stage of the pre-release, and that stage's\n * number.\n *\n *     v0.3.0-alpha02   the version base 0.3.0, PORT's second alpha\n *     v0.3.0           the version base 0.3.0, released\n *     v0.3-android     PORT's first alpha, in the writing the first release used (read, not written)\n *\n * The app only looks at the releases of this repository; another shape is not a release of ours and is\n * not read. Free of Android, so the tests run on the JVM.\n */\n\n/** How far along the base PORT is: the pre-release stages first, the released one last */\nenum class Stage(val rank: Int) {\n    ALPHA(0), BETA(1), RC(2), FINAL(3);\n\n    companion object {\n        /** The stage a name gives; null when the name is not a stage */\n        fun of(name: String): Stage? = when (name.lowercase()) {\n            \"alpha\" -> ALPHA\n            \"beta\" -> BETA\n            \"rc\" -> RC\n            \"\" -> FINAL\n            else -> null\n        }\n    }\n}\n\n/**\n * A version of PORT. The base is the version the line carries (0.3.0), the stage says how far\n * along that base it is (an alpha, a beta, a release candidate, or released), and the number says which one\n * of that stage (the second alpha).\n */\ndata class ForkVersion(\n    val major: Int,\n    val minor: Int,\n    val patch: Int,\n    val stage: Stage = Stage.FINAL,\n    val stageNumber: Int = 0,\n) : Comparable<ForkVersion> {\n\n    override fun compareTo(other: ForkVersion): Int {\n        val byBase = compareValuesBy(this, other, ForkVersion::major, ForkVersion::minor, ForkVersion::patch)\n        if (byBase != 0) return byBase\n        val byStage = stage.rank - other.stage.rank\n        if (byStage != 0) return byStage\n        return stageNumber - other.stageNumber\n    }\n\n    /** The canonical writing: what the app remembers and what the notice shows */\n    override fun toString(): String = \"$major.$minor.$patch\" +\n        if (stage == Stage.FINAL) \"\" else \"-${stage.name.lowercase()}${stageNumber.toString().padStart(2, '0')}\"\n}\n\nobject UpdateVersion {\n\n    /** PORT's own page on GitHub: the source, the issues and the releases all live there */\n    const val REPO_URL = \"https://github.com/josywtf-gif/PORT\"\n\n    /** The release page of PORT: it redirects to the newest release's tag */\n    const val RELEASES_LATEST_URL = \"$REPO_URL/releases/latest\"\n\n    /**\n     * The feed of PORT's releases (Atom): a plain page, no API and no rate limit. Every entry carries a\n     * release's tag and its own notes (the release's text, already rendered into HTML).\n     */\n    const val RELEASES_FEED_URL = \"$REPO_URL/releases.atom\"\n\n    /** PORT's own shape: the base with a stage on it (v0.3.0-alpha02), or the base alone (v0.3.0) */\n    private val TAG = Regex(\"^v?(\\\\d+)\\\\.(\\\\d+)\\\\.(\\\\d+)(?:-([a-z]+)(\\\\d+))?$\", RegexOption.IGNORE_CASE)\n\n    /** The shape the first release was written in (v0.3-android) */\n    private val LEGACY = Regex(\"^v?(\\\\d+)\\\\.(\\\\d+)-android(?:\\\\.\\\\d+)?$\", RegexOption.IGNORE_CASE)\n\n    /**\n     * A tag read as a version; null when it is not PORT's shape. The first release's own writing is\n     * read as the base's first alpha, so it is older than the alphas that came after it.\n     */\n    fun parse(text: String): ForkVersion? {\n        val t = text.trim()\n        TAG.matchEntire(t)?.let { m ->\n            val stage = Stage.of(m.groupValues[4]) ?: return null\n            return ForkVersion(\n                m.groupValues[1].toInt(),\n                m.groupValues[2].toInt(),\n                m.groupValues[3].toInt(),\n                stage,\n                m.groupValues[5].takeIf { it.isNotEmpty() }?.toInt() ?: 0,\n            )\n        }\n        LEGACY.matchEntire(t)?.let { m ->\n            return ForkVersion(\n                m.groupValues[1].toInt(),\n                m.groupValues[2].toInt(),\n                0,\n                Stage.ALPHA,\n                1,\n            )\n        }\n        return null\n    }\n\n    /**\n     * The app's own version: the same shapes a release's tag can have. The older builds carry the plain\n     * X.Y.Z in their versionName (0.1.0) and the first release carried 0.3-android - both are read, so an\n     * app from before knows what the releases are like.\n     */\n    fun parseOwn(text: String): ForkVersion? = parse(text)\n\n    /**\n     * The tag out of the address the release page ended at: its last piece, without the leading \"v\".\n     * Null when the address holds no tag of ours (the page moved, the repository itself answered, or the\n     * tag is written in another shape) - the app would rather stay quiet than nag.\n     */\n    fun tagFromUrl(url: String): String? {\n        val last = url.trim().trimEnd('/').substringAfterLast('/')\n        if (last.isEmpty()) return null\n        val tag = if (last.length > 1 && last[0] == 'v' && last[1].isDigit()) last.substring(1) else last\n        return if (parse(tag) != null) tag else null\n    }\n\n    /**\n     * Whether the release is newer than what the app has. Numbers, not strings: \"0.10\" is newer than\n     * \"0.9\", and a release that is older than the app (a build ahead of the releases) is not an update.\n     * Anything unreadable is not an update either - the app would rather stay quiet than nag.\n     */\n    fun isNewer(release: String, mine: String): Boolean {\n        val r = parse(release) ?: return false\n        val m = parseOwn(mine) ?: return false\n        return r > m\n    }\n}\n"
+    }
+  ]
+}

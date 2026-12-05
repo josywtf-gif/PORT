@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="port_section_updates">Updates</string>
+    <string name="port_developer">Developer</string>
+</resources>
