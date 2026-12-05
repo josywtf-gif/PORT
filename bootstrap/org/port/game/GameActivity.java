@@ -203,13 +203,83 @@ public class GameActivity extends NativeActivity {
     }
     // Android 10+: publish only content-addressed captures via MediaStore, not the entire game.
     // No storage permission or ADB in the standalone APK. PORT reads the shared recovery folder.
+    private Set<String> recoveredKeys;
+    private Set<String> verifiedBundleKeys() throws IOException {
+        File root=payload(), ready=new File(root,"port-warm-done"), target=new File(root,"port-warm-target");
+        if(!ready.isFile() || !target.isFile() || ready.length()>4096 || target.length()>4096 ||
+            !Arrays.equals(java.nio.file.Files.readAllBytes(ready.toPath()),java.nio.file.Files.readAllBytes(target.toPath()))) return Collections.emptySet();
+        if(recoveredKeys!=null) return recoveredKeys;
+        HashSet<String> keys=new HashSet<>();
+        try(RandomAccessFile r=new RandomAccessFile(new File(root,"shaders.dmsv"),"r")) {
+            if(r.readInt()!=0x444d5356) throw new IOException("Invalid DMSV");
+            int ver=Integer.reverseBytes(r.readInt()), count=Integer.reverseBytes(r.readInt());
+            if((ver!=1 && ver!=2)||count<1||count>100000||12L+32L*count>r.length()) throw new IOException("Invalid DMSV index");
+            for(int i=0;i<count;i++) {
+                long key=Long.reverseBytes(r.readLong());
+                keys.add(String.format(Locale.ROOT,"%016x",key));
+                r.seek(12L+32L*(i+1));
+            }
+            if(keys.size()!=count) throw new IOException("Duplicate DMSV keys");
+        }
+        recoveredKeys=keys; return keys;
+    }
+    private boolean archiveCovered(android.content.ContentResolver resolver,android.net.Uri uri,String title,Set<String> keys) {
+        try(InputStream input=resolver.openInputStream(uri)) {
+            if(input==null) return false;
+            try(java.util.zip.ZipInputStream z=new java.util.zip.ZipInputStream(new BufferedInputStream(input))) {
+                java.util.zip.ZipEntry e; int count=0; long total=0; boolean id=false; byte[] b=new byte[65536];
+                while((e=z.getNextEntry())!=null) {
+                    if(++count>8193) return false;
+                    String n=e.getName();
+                    if("title-id.txt".equals(n)) {
+                        if(id) return false;
+                        byte[] value=new byte[16]; int off=0,k;
+                        while(off<16 && (k=z.read(value,off,16-off))>0) off+=k;
+                        if(off!=16 || z.read()!=-1 || !title.equals(new String(value,StandardCharsets.US_ASCII))) return false;
+                        id=true;
+                    } else {
+                        if(!n.matches("[0-9a-f]{16}\\.bin") || !keys.contains(n.substring(0,16))) return false;
+                        int k; long size=0;
+                        while((k=z.read(b))!=-1) {
+                            size+=k; total+=k;
+                            if(size>16L*1024*1024 || total>256L*1024*1024) return false;
+                        }
+                    }
+                    z.closeEntry();
+                }
+                return id && count>1;
+            }
+        } catch(Exception e) { return false; }
+    }
+    private void clearRecoveredArchives(android.content.ContentResolver resolver,android.net.Uri collection,String folder,String title,Set<String> keys,android.net.Uri keep) {
+        if(keys.isEmpty()) return;
+        String where=android.provider.MediaStore.MediaColumns.RELATIVE_PATH+"=? AND "+android.provider.MediaStore.MediaColumns.DISPLAY_NAME+" LIKE ? AND "+android.provider.MediaStore.MediaColumns.IS_PENDING+"=0";
+        try(android.database.Cursor c=resolver.query(collection,new String[]{"_id"},where,new String[]{folder,"PORT-shaders-"+title+"-%"},null)) {
+            while(c!=null && c.moveToNext()) {
+                android.net.Uri old=android.content.ContentUris.withAppendedId(collection,c.getLong(0));
+                if(!old.equals(keep) && archiveCovered(resolver,old,title,keys)) {
+                    try { resolver.delete(old,null,null); } catch(SecurityException ignored) {}
+                }
+            }
+        } catch(Exception e) { android.util.Log.w("PORT","Recovery cleanup deferred",e); }
+    }
     private void publishCapturedShaders() {
         if(android.os.Build.VERSION.SDK_INT<29 || !reportBusy.compareAndSet(false,true)) return;
         new Thread(()->{
             File temp=null; android.net.Uri pending=null;
             try {
                 String id=captureTitle();
-                File[] files=new File(payload(),"captured_shaders").listFiles((d,n)->n.matches("[0-9a-f]{16}\\.bin"));
+                String folder=android.os.Environment.DIRECTORY_DOWNLOADS+"/PORT/"+id+"/";
+                android.content.ContentResolver resolver=getContentResolver();
+                android.net.Uri collection=android.provider.MediaStore.Downloads.getContentUri(android.provider.MediaStore.VOLUME_EXTERNAL_PRIMARY);
+                Set<String> recovered=verifiedBundleKeys();
+                File captureDir=new File(payload(),"captured_shaders");
+                File[] files=captureDir.listFiles((d,n)->n.matches("[0-9a-f]{16}\\.bin"));
+                if(files!=null && files.length<=8192 && !recovered.isEmpty()) {
+                    for(File f:files) if(recovered.contains(f.getName().substring(0,16)) && f.isFile() && f.getCanonicalFile().equals(f.getAbsoluteFile())) f.delete();
+                    files=captureDir.listFiles((d,n)->n.matches("[0-9a-f]{16}\\.bin"));
+                }
+                clearRecoveredArchives(resolver,collection,folder,id,recovered,null);
                 if(files==null || files.length==0 || files.length>8192) return;
                 Arrays.sort(files);
                 java.security.MessageDigest setHash=java.security.MessageDigest.getInstance("SHA-256");
@@ -218,15 +288,12 @@ public class GameActivity extends NativeActivity {
                 String fingerprint=hex.toString();
                 if(fingerprint.equals(lastPublishedCapture)) return;
                 String name="PORT-shaders-"+id+"-"+fingerprint.substring(0,16)+".zip";
-                String folder=android.os.Environment.DIRECTORY_DOWNLOADS+"/PORT/"+id+"/";
-                android.content.ContentResolver resolver=getContentResolver();
-                android.net.Uri collection=android.provider.MediaStore.Downloads.getContentUri(android.provider.MediaStore.VOLUME_EXTERNAL_PRIMARY);
                 String selection=android.provider.MediaStore.MediaColumns.RELATIVE_PATH+"=? AND "+android.provider.MediaStore.MediaColumns.DISPLAY_NAME+"=? AND "+android.provider.MediaStore.MediaColumns.IS_PENDING+"=0";
                 try(android.database.Cursor c=resolver.query(collection,new String[]{"_id"},selection,new String[]{folder,name},null)) {
                     if(c!=null && c.moveToFirst()) { lastPublishedCapture=fingerprint; return; }
                 }
                 temp=File.createTempFile("port-auto-captures-", ".zip", getCacheDir());
-                int valid=0; long total=0;
+                int valid=0; long total=0; Set<String> publishedKeys=new HashSet<>(recovered);
                 try(java.util.zip.ZipOutputStream z=new java.util.zip.ZipOutputStream(new BufferedOutputStream(new FileOutputStream(temp)))) {
                     z.putNextEntry(new java.util.zip.ZipEntry("title-id.txt")); z.write(id.getBytes(StandardCharsets.US_ASCII)); z.closeEntry();
                     for(File f:files) {
@@ -243,7 +310,7 @@ public class GameActivity extends NativeActivity {
                         for(int k=0;k<8;k++) key.append(String.format(Locale.ROOT,"%02x",digest[k]&255));
                         if(!f.getName().equals(key+".bin")) continue;
                         z.putNextEntry(new java.util.zip.ZipEntry(f.getName())); z.write(bytes); z.closeEntry();
-                        valid++; total+=length;
+                        valid++; total+=length; publishedKeys.add(f.getName().substring(0,16));
                     }
                 }
                 if(valid==0) return;
@@ -262,14 +329,8 @@ public class GameActivity extends NativeActivity {
                 done.put(android.provider.MediaStore.MediaColumns.IS_PENDING,0);
                 if(resolver.update(pending,done,null,null)!=1) throw new IOException("MediaStore publish failed");
                 android.net.Uri published=pending; pending=null; lastPublishedCapture=fingerprint;
-                // Keep the new complete snapshot and remove only this app's previous snapshots.
-                String previous=android.provider.MediaStore.MediaColumns.RELATIVE_PATH+"=? AND "+android.provider.MediaStore.MediaColumns.DISPLAY_NAME+" LIKE ?";
-                try(android.database.Cursor c=resolver.query(collection,new String[]{"_id"},previous,new String[]{folder,"PORT-shaders-"+id+"-%"},null)) {
-                    while(c!=null && c.moveToNext()) {
-                        android.net.Uri old=android.content.ContentUris.withAppendedId(collection,c.getLong(0));
-                        if(!old.equals(published)) try { resolver.delete(old,null,null); } catch(SecurityException ignored) {}
-                    }
-                }
+                // Remove old snapshots only when every entry is covered by the installed bundle or the new snapshot.
+                clearRecoveredArchives(resolver,collection,folder,id,publishedKeys,published);
                 android.util.Log.i("PORT","Published "+valid+" captured shaders for "+id);
             } catch(Exception e) { android.util.Log.w("PORT","Automatic shader exchange unavailable",e); }
             finally {
