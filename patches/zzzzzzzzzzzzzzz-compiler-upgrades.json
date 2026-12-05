@@ -2,7 +2,7 @@
   "nxnative/dm/android/tools/shader_vk.py": [
     {
       "old": "    batch_errors, failures, rs = {}, {}, []",
-      "replacement": "    from port_shader_cache import TranslationCache, validator_path\n    cache = TranslationCache(Path(a.out).parent / 'port-shader-products', Path(XLATE_DLL), Path(__file__))\n    validator = validator_path(a.spirv_tools)\n    if not validator: raise ValueError('PORT: spirv-val is missing; install the complete PORT build tools')\n    print(f'PORT: semantic SPIR-V validation using {validator}', flush=True)\n    batch_errors, failures, rs = {}, {}, []"
+      "replacement": "    from port_shader_cache import TranslationCache, validator_path\n    cache = TranslationCache(Path(os.environ.get('PORT_SHADER_CACHE_ROOT') or (Path(a.out).parent / 'port-shader-products')), Path(XLATE_DLL), Path(__file__))\n    validator = validator_path(a.spirv_tools)\n    if not validator: raise ValueError('PORT: spirv-val is missing; install the complete PORT build tools')\n    print(f'PORT: semantic SPIR-V validation using {validator}', flush=True)\n    batch_errors, failures, rs = {}, {}, []"
     },
     {
       "old": "            jp = os.path.join(w, f'job_{abs(hash(ch[0]))}.json'); Path(jp).write_text(json.dumps([jobs[k] for k in ch]), encoding='utf-8')\n            result = subprocess.run([a.dotnet, XLATE_DLL, jp, w], capture_output=True, text=True, errors='replace')\n            shader_products.check_batch(result, len(ch))\n            return result, None",
@@ -20,15 +20,15 @@
   "nxnative/dm/gfx/tools/shader_split.py": [
     {
       "old": "    if d[:4] == b'Yaz0': d = yaz0(d)\n    if d[:4] == b'SARC':",
-      "replacement": "    if d[:4] == b'Yaz0': d = yaz0(d)\n    if d[:4] == b'PK\\x03\\x04' or d[:3] == b'\\x1f\\x8b\\x08':\n        from port_archive_scan import scan_wrapped\n        if scan_wrapped(d, label, out, scan_blob, glslc_shaders): return\n    if d[:4] == b'SARC':"
+      "replacement": "    if d[:4] == b'Yaz0': d = yaz0(d)\n    if os.environ.get('PORT_EXTENDED_SCAN') == '1' and (d[:4] == b'PK\\x03\\x04' or d[:3] == b'\\x1f\\x8b\\x08'):\n        from port_archive_scan import scan_wrapped\n        if scan_wrapped(d, label, out, scan_blob, glslc_shaders): return\n    if d[:4] == b'SARC':"
     },
     {
       "old": "        found += raw_shaders(img, main_label, {c for _, _, c, _ in found})",
-      "replacement": "        found += raw_shaders(img, main_label, {c for _, _, c, _ in found})\n        # Shader code may live in SDK or secondary NSO modules, not just main.\n        from pathlib import Path\n        for module in sorted(Path(mainnso).parent.iterdir()):\n            if module == Path(mainnso) or not module.is_file(): continue\n            with module.open('rb') as f:\n                if f.read(4) != b'NSO0': continue\n            module_img = nso_image(str(module))\n            label = main_label + '/' + module.name\n            scan_blob(module_img, label, found)\n            found += glslc_shaders(module_img, label, need=False)\n            found += embedded_nx_shaders(module_img, label)\n            del module_img"
+      "replacement": "        found += raw_shaders(img, main_label, {c for _, _, c, _ in found})\n        # Shader code may live in SDK or secondary NSO modules, not just main.\n        from pathlib import Path\n        for module in (sorted(Path(mainnso).parent.iterdir()) if os.environ.get('PORT_EXTENDED_SCAN') == '1' else []):\n            if module == Path(mainnso) or not module.is_file(): continue\n            with module.open('rb') as f:\n                if f.read(4) != b'NSO0': continue\n            module_img = nso_image(str(module))\n            label = main_label + '/' + module.name\n            scan_blob(module_img, label, found)\n            found += glslc_shaders(module_img, label, need=False)\n            found += embedded_nx_shaders(module_img, label)\n            del module_img"
     },
     {
       "old": "    found = []; trees = {}\n    # The original narrow MDB1 archives",
-      "replacement": "    found = []; trees = {}\n    if head[:4] == b'PK\\x03\\x04' or head[:3] == b'\\x1f\\x8b\\x08':\n        from port_archive_scan import scan_wrapped\n        if scan_wrapped(read_whole(path), '/' + rel, found, scan_blob, glslc_shaders):\n            return rel, uniq_keys(found), var_pairs(found), trees\n    # The original narrow MDB1 archives"
+      "replacement": "    found = []; trees = {}\n    if os.environ.get('PORT_EXTENDED_SCAN') == '1' and (head[:4] == b'PK\\x03\\x04' or head[:3] == b'\\x1f\\x8b\\x08'):\n        from port_archive_scan import scan_wrapped\n        if os.path.getsize(path) > 128*1024**2:\n            print(f'[RED] {rel}: nested archive exceeds PORT scan budget', flush=True)\n            return rel, {}, set(), trees\n        if scan_wrapped(read_whole(path), '/' + rel, found, scan_blob, glslc_shaders):\n            return rel, uniq_keys(found), var_pairs(found), trees\n    # The original narrow MDB1 archives"
     }
   ],
   "packaging/android-apk/build_apk.sh": [
@@ -47,6 +47,18 @@
     {
       "old": "              'toolchain/bin/glslc',",
       "replacement": "              'toolchain/bin/glslc', 'toolchain/bin/spirv-val',"
+    }
+  ],
+  "porter/phone_port.py": [
+    {
+      "old": "        sv = self.versions\n        pkg = self.work / 'shader' / 'pkg'",
+      "replacement": "        sv = self.versions\n        # Registered profiles keep their tested static tables; generated profiles can extend them.\n        if self.derived or self.provisional: self.env['PORT_EXTENDED_SCAN'] = '1'\n        pkg = self.work / 'shader' / 'pkg'"
+    }
+  ],
+  "porter/pipeline.py": [
+    {
+      "old": "        sv = self.versions\n        pkg = self.work / 'shader' / 'pkg'",
+      "replacement": "        sv = self.versions\n        # Registered profiles keep their tested static tables; generated profiles can extend them.\n        if self.derived or self.provisional: self.env['PORT_EXTENDED_SCAN'] = '1'\n        pkg = self.work / 'shader' / 'pkg'"
     }
   ]
 }

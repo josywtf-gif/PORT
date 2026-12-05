@@ -46,11 +46,14 @@ def tree(root, prefix="", allow_links=False):
                 raise ValueError("Unsafe payload name")
             yield prefix + rel, p
 
-def cache_zip(data, romfs, mod, out, package, driver=None, progress=lambda n: None, split=False):
+def cache_zip(data, romfs, mod, out, package, driver=None, progress=lambda n: None, split=False, shader_override=None):
     data = Path(data)
     if not (data / "mods").is_dir():
         raise ValueError("Rewritten game modules are missing")
     items = list(tree(data)) + list(tree(romfs, "RomFS/", allow_links=True))
+    if shader_override:
+        items = [(n,p) for n,p in items if n not in {"shaders.dmsv","shaders.dmsv.report.json"}]
+        items += [(n,Path(shader_override)/n) for n in ("shaders.dmsv","shaders.dmsv.report.json")]
     if mod:
         items += list(tree(mod, "port-mod/"))
     # Rebase paths rather than importing a source device's absolute file references.
