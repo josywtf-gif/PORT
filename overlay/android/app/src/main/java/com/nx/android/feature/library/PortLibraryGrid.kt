@@ -50,13 +50,13 @@ internal fun PortLibraryGrid(
                 Text(stringResource(R.string.port_game_count, entries.size), color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall)
             }
-            if (entries.isNotEmpty()) OutlinedTextField(
-                value = search, onValueChange = { search = it },
-                placeholder = { Text(stringResource(R.string.port_search)) }, singleLine = true,
-                modifier = Modifier.widthIn(max = 220.dp),
-            )
             Button(onClick = onImport) { Text(stringResource(R.string.port_add_game)) }
         }
+        if (entries.isNotEmpty()) OutlinedTextField(
+            value = search, onValueChange = { search = it },
+            placeholder = { Text(stringResource(R.string.port_search)) }, singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
         if (entries.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally,
@@ -71,7 +71,7 @@ internal fun PortLibraryGrid(
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(stringResource(R.string.port_no_results))
             }
-        } else LazyVerticalGrid(columns = GridCells.Adaptive(235.dp), state = grid,
+        } else LazyVerticalGrid(columns = GridCells.Adaptive(280.dp), state = grid,
             horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.fillMaxSize()) {
             items(shown.size) { i ->
@@ -104,11 +104,11 @@ internal fun PortLibraryGrid(
                         Button(onClick = {
                             when {
                                 building -> actions.onViewBuild(game)
-                                ready -> actions.onRun(game)
+                                ready -> actions.onConfigure(game)
                                 else -> actions.onBuild(game)
                             }
                         }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp)) {
-                            Text(stringResource(if (building) R.string.port_progress else if (ready) R.string.common_run else R.string.port_compile))
+                            Text(stringResource(if (building) R.string.port_progress else if (ready) R.string.port_export_apk else R.string.port_compile))
                         }
                         OutlinedButton(onClick = { actions.onConfigure(game) },
                             contentPadding = PaddingValues(horizontal = 10.dp)) {

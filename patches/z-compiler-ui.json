@@ -1,0 +1,84 @@
+{
+  "android/app/src/main/java/com/nx/android/feature/gamedetail/GameDetailScreen.kt": [
+    {
+      "old": ".width(460.dp)\n                .fillMaxHeight()",
+      "replacement": ".fillMaxWidth()\n                .fillMaxHeight()"
+    },
+    {
+      "old": "for (tab in DetailTab.values()) {",
+      "replacement": "for (tab in listOf(DetailTab.OVERVIEW, DetailTab.RUN, DetailTab.MODS)) {"
+    },
+    {
+      "old": "        Text(shoulderHint, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)",
+      "replacement": ""
+    },
+    {
+      "old": "NavKey.TabLeft -> tab = (tab + DetailTab.values().size - 1) % DetailTab.values().size\n            NavKey.TabRight -> tab = (tab + 1) % DetailTab.values().size",
+      "replacement": "NavKey.TabLeft -> tab = if (tab == DetailTab.MODS.ordinal) DetailTab.RUN.ordinal else DetailTab.OVERVIEW.ordinal\n            NavKey.TabRight -> tab = if (tab == DetailTab.OVERVIEW.ordinal) DetailTab.RUN.ordinal else DetailTab.MODS.ordinal"
+    },
+    {
+      "old": "stringResource(R.string.lib_tab_run),",
+      "replacement": "stringResource(R.string.port_apk_options),"
+    },
+    {
+      "old": "                    // 管理动作仍走原来的下拉：不占一整页，页面也就不挤",
+      "replacement": "                    TextButton(onClick = onClose) { Text(\"×\") }\n                    // Project management"
+    },
+    {
+      "old": "                                DropdownMenuItem(\n                                    text = { Text(locale.str(R.string.lib_pin_shortcut)) },\n                                    leadingIcon = { Icon(Icons.Filled.Home, null, Modifier.size(18.dp)) },\n                                    onClick = { menuOpen = false; actions.onSendToDesktop(e) },\n                                )\n",
+      "replacement": ""
+    },
+    {
+      "old": "                                DropdownMenuItem(\n                                    text = { Text(locale.str(R.string.main_share_log)) },\n                                    leadingIcon = { Icon(Icons.Filled.Description, null, Modifier.size(18.dp)) },\n                                    onClick = {\n                                        menuOpen = false\n                                        val p = ported\n                                        if (p == null) actions.onToast(locale.str(R.string.lib_artifact_missing))\n                                        else shareGameLog(p)\n                                    },\n                                )\n",
+      "replacement": ""
+    },
+    {
+      "old": "                                DropdownMenuItem(\n                                    text = { Text(locale.str(R.string.lib_rebuild_runtime_action)) },\n                                    leadingIcon = { Icon(Icons.Filled.Build, null, Modifier.size(18.dp)) },\n                                    onClick = {\n                                        menuOpen = false\n                                        val p = ported\n                                        if (p == null) actions.onToast(locale.str(R.string.lib_artifact_missing))\n                                        else onRebuildRequest(p.pack, e.label)\n                                    },\n                                )\n",
+      "replacement": ""
+    },
+    {
+      "old": "                                DropdownMenuItem(\n                                    text = { Text(locale.str(R.string.lib_delete_saves), color = NxPalette.Danger) },\n                                    leadingIcon = { Icon(Icons.Filled.DeleteForever, null, Modifier.size(18.dp), tint = NxPalette.Danger) },\n                                    onClick = { menuOpen = false; pendingDelete = true },\n                                )\n",
+      "replacement": ""
+    },
+    {
+      "old": "                                        Hint(locale.str(R.string.builds_artifact_path, ported.pack.absolutePath), size = 11.sp)",
+      "replacement": "                                        Hint(locale.str(R.string.builds_artifact_path, ported.pack.absolutePath), size = 11.sp)\n                                        Hint(stringResource(R.string.port_install_separate))\n                                        if (e.exportable) CapsuleButton(stringResource(R.string.port_export_apk), { askExportApk() }, modifier = Modifier.fillMaxWidth())"
+    },
+    {
+      "old": "DetailTab.SAVES -> {\n                            if (ported != null) {\n                                SaveRows(ported, e.label, saveRepository, saveIo, actions.onToast,\n                                    showHeading = false)\n                            } else {\n                                Hint(locale.str(R.string.lib_saves_unavailable), size = 11.sp)\n                            }\n                        }",
+      "replacement": "DetailTab.SAVES -> Hint(stringResource(R.string.port_install_separate))"
+    }
+  ],
+  "android/app/src/main/java/com/nx/android/feature/settings/SettingsScreen.kt": [
+    {
+      "old": "            Row(Modifier.fillMaxSize()) {\n                // 左栏：分区条目（圆角 10，选中是奶油底 + 深色字，与 App 里的选择药丸同一套）\n                Column(\n                    Modifier.width(150.dp).fillMaxHeight(),\n                    verticalArrangement = Arrangement.spacedBy(4.dp),\n                ) {\n                    SettingsSection.entries.filter { it != SettingsSection.AGENT }.forEach { s ->\n                        RailItem(stringResource(s.title), s == section) { onSelectSection(s) }\n                    }\n                }\n                Spacer(Modifier.width(16.dp))\n",
+      "replacement": "            Column(Modifier.fillMaxSize()) {\n                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),\n                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {\n                    SettingsSection.entries.filter { it != SettingsSection.AGENT }.forEach { sectionItem ->\n                        TextButton(onClick = { onSelectSection(sectionItem) }) {\n                            Text(stringResource(sectionItem.title),\n                                color = if (sectionItem == section) NxPalette.Cream else NxPalette.Unbuilt)\n                        }\n                    }\n                }\n"
+    },
+    {
+      "old": "Modifier.weight(1f).fillMaxHeight().verticalScroll(scroll),",
+      "replacement": "Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll),"
+    },
+    {
+      "old": "import androidx.compose.foundation.background",
+      "replacement": "import androidx.compose.foundation.background\nimport androidx.compose.foundation.horizontalScroll"
+    },
+    {
+      "old": "import androidx.compose.foundation.verticalScroll",
+      "replacement": "import androidx.compose.foundation.verticalScroll\nimport androidx.compose.foundation.rememberScrollState"
+    },
+    {
+      "old": "import androidx.compose.material3.Text\n",
+      "replacement": "import androidx.compose.material3.Text\nimport androidx.compose.material3.TextButton\n"
+    }
+  ],
+  "android/app/src/main/java/com/nx/android/feature/builds/BuildsScreen.kt": [
+    {
+      "old": "            current != null -> TaskDetail(",
+      "replacement": "            current != null && running -> TaskDetail("
+    },
+    {
+      "old": "                        QuietButton(stringResource(R.string.builds_game_list), onClick = onOpenGameList)",
+      "replacement": ""
+    }
+  ]
+}
