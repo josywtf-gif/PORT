@@ -9,7 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.*;
 
 public class GameActivity extends NativeActivity {
-    private static final int PICK_DRIVER=4132, SAVE_DIAGNOSTICS=4133;
+    private static final int PICK_DRIVER=4132, SAVE_DIAGNOSTICS=4133, EXPORT_SHADERS=4134;
     private final java.util.concurrent.atomic.AtomicBoolean reportBusy=new java.util.concurrent.atomic.AtomicBoolean();
     private static RandomAccessFile processLock;
     private static java.nio.channels.FileLock heldLock;
@@ -119,6 +119,67 @@ public class GameActivity extends NativeActivity {
                 notice("Последние 64 КБ журнала запуска скопированы. Вставьте их в сообщение.");
             } catch(Exception e) { notice(e.getMessage()); }
         });
+    }
+    private String captureTitle() throws Exception {
+        File manifest=new File(payload(),"nx2a-data.json");
+        if(!manifest.isFile() || manifest.length()>1024*1024) throw new IOException("Invalid game metadata");
+        String id=new org.json.JSONObject(new String(java.nio.file.Files.readAllBytes(manifest.toPath()),StandardCharsets.UTF_8)).getString("title_id").toUpperCase(Locale.ROOT);
+        if(!id.matches("[0-9A-F]{16}")) throw new IOException("Invalid title ID");
+        return id;
+    }
+    private void pickShaderExport() {
+        try {
+            File dir=new File(payload(),"captured_shaders");
+            File[] files=dir.listFiles((d,n)->n.matches("[0-9a-f]{16}\\.bin"));
+            if(files==null || files.length==0) { notice("Недостающие шейдеры пока не захвачены."); return; }
+            Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);
+            i.addCategory(Intent.CATEGORY_OPENABLE); i.setType("application/zip");
+            i.putExtra(Intent.EXTRA_TITLE,"PORT-shaders-"+captureTitle()+".zip");
+            startActivityForResult(i,EXPORT_SHADERS);
+        } catch(Exception e) { notice("Ошибка: "+e.getMessage()); }
+    }
+    private void exportCapturedShaders(android.net.Uri uri) {
+        if(!reportBusy.compareAndSet(false,true)) { notice("Другой отчёт уже сохраняется"); return; }
+        new Thread(()->{
+            File temp=null;
+            try {
+                String id=captureTitle();
+                File dir=new File(payload(),"captured_shaders");
+                File[] files=dir.listFiles((d,n)->n.matches("[0-9a-f]{16}\\.bin"));
+                if(files==null || files.length==0 || files.length>8192) throw new IOException("Недопустимое число записей");
+                Arrays.sort(files); long total=0; int valid=0, rejected=0;
+                temp=File.createTempFile("port-captures-", ".zip", getCacheDir());
+                try(java.util.zip.ZipOutputStream z=new java.util.zip.ZipOutputStream(new BufferedOutputStream(new FileOutputStream(temp)))) {
+                    z.putNextEntry(new java.util.zip.ZipEntry("title-id.txt")); z.write(id.getBytes(StandardCharsets.US_ASCII)); z.closeEntry();
+                    for(File f:files) {
+                        long length=f.length();
+                        if(!f.isFile() || !f.getCanonicalFile().equals(f.getAbsoluteFile()) || length<12 || length>16L*1024*1024 || length>256L*1024*1024-total) { rejected++; continue; }
+                        byte[] bytes=new byte[(int)length];
+                        try(DataInputStream in=new DataInputStream(new FileInputStream(f))) { in.readFully(bytes); if(in.read()!=-1) { rejected++; continue; } }
+                        java.nio.ByteBuffer b=java.nio.ByteBuffer.wrap(bytes).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+                        int magic=b.getInt(), ctl=b.getInt(), code=b.getInt();
+                        if(magic!=0x43534d44 || ctl<0x760 || ctl>0x880 || code<=0 || 12L+ctl+code!=length || b.getInt()!=0x98761234) { rejected++; continue; }
+                        java.security.MessageDigest md=java.security.MessageDigest.getInstance("SHA-256");
+                        md.update(bytes,12,bytes.length-12);
+                        byte[] digest=md.digest(); StringBuilder key=new StringBuilder();
+                        for(int k=0;k<8;k++) key.append(String.format(Locale.ROOT,"%02x",digest[k]&255));
+                        if(!f.getName().equals(key+".bin")) { rejected++; continue; }
+                        z.putNextEntry(new java.util.zip.ZipEntry(f.getName())); z.write(bytes); z.closeEntry();
+                        valid++; total+=length;
+                    }
+                }
+                if(valid==0) throw new IOException("Нет валидных DMSC-записей");
+                try(OutputStream out=getContentResolver().openOutputStream(uri,"wt")) {
+                    if(out==null) throw new IOException("Не удалось открыть выбранный файл");
+                    try(InputStream in=new BufferedInputStream(new FileInputStream(temp))) {
+                        byte[] b=new byte[65536]; int n; while((n=in.read(b))!=-1) out.write(b,0,n);
+                    }
+                }
+                final int count=valid, skipped=rejected;
+                runOnUiThread(()->notice("Сохранено шейдеров: "+count+". Пропущено: "+skipped+". Поместите ZIP рядом с исходной игрой и повторите компиляцию в PORT. Не отправляйте игровые шейдеры в публичные отчёты."));
+            } catch(Exception e) { runOnUiThread(()->notice("Ошибка восстановления шейдеров: "+e.getMessage())); }
+            finally { if(temp!=null) temp.delete(); reportBusy.set(false); }
+        },"port-shader-recovery").start();
     }
     private void saveDiagnostics() {
         Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);
@@ -269,6 +330,7 @@ public class GameActivity extends NativeActivity {
             }
             labels.add("Импорт драйвера из ZIP…"); values.add("import");
             labels.add("Режим совместимости графики"); values.add("compat");
+            labels.add("Восстановление недостающих шейдеров (ZIP для PORT)"); values.add("shaders");
             labels.add("Сохранить полный диагностический ZIP"); values.add("report");
             labels.add("Скопировать диагностику графики"); values.add("graphics");
             labels.add("Скопировать журнал запуска"); values.add("log");
@@ -277,6 +339,7 @@ public class GameActivity extends NativeActivity {
                     d.dismiss();
                     String value=values.get(which);
                     if("compat".equals(value)) { openGraphicsModes(); }
+                    else if("shaders".equals(value)) { pickShaderExport(); }
                     else if("report".equals(value)) { saveDiagnostics(); }
                     else if("graphics".equals(value)) { copyGraphicsDiagnostics(); }
                     else if("log".equals(value)) { sharePortRuntimeLog(); }
@@ -294,6 +357,7 @@ public class GameActivity extends NativeActivity {
         super.onActivityResult(request,result,data);
         if(result!=RESULT_OK||data==null||data.getData()==null) return;
         if(request==SAVE_DIAGNOSTICS) { exportDiagnostics(data.getData()); return; }
+        if(request==EXPORT_SHADERS) { exportCapturedShaders(data.getData()); return; }
         if(request!=PICK_DRIVER) return;
         final android.net.Uri uri=data.getData();
         new AlertDialog.Builder(this).setTitle("Импорт Vulkan")
