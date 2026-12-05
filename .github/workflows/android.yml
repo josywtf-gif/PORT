@@ -59,3 +59,6 @@ jobs:
           else
             gh release create "$tag" dist/* --target "$GITHUB_SHA" --title "PORT $PORT_VERSION_NAME (test)" --notes "CI-verified experimental build. Public debug key; not for production. Device compatibility and full game launch are not yet verified. Source: repository at this tag plus upstream.lock and patches. No game files or console keys included."
           fi
+      - name: Keep only three published releases
+        if: github.ref == 'refs/heads/main'
+        run: python3 scripts/prune_releases.py "$GITHUB_REPOSITORY"
