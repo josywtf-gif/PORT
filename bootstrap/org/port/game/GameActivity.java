@@ -10,6 +10,85 @@ import java.util.*;
 
 public class GameActivity extends NativeActivity {
     private static final int PICK_DRIVER=4132;
+    private RandomAccessFile processLock;
+
+    @Override public void onCreate(android.os.Bundle state) {
+        try {
+            processLock=new RandomAccessFile(new File(getFilesDir(),"port-game.lock"),"rw");
+            if(processLock.getChannel().tryLock()==null) throw new IOException("Game process already running");
+        } catch(IOException e) { throw new IllegalStateException(e); }
+        super.onCreate(state);
+        if(getIntent().getBooleanExtra("port.warm",false)) showShaderPreparation();
+    }
+    private void restartForDriver() {
+        Intent i=new Intent(this,Bootstrap.class);
+        i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        startActivity(i);
+        finish();
+    }
+    private void confirmDriver(String value) {
+        new AlertDialog.Builder(this).setTitle("Смена Vulkan-драйвера")
+            .setMessage("Игра автоматически перезапустится. Старый кеш драйвера будет очищен, известные пайплайны собраны заново. Сохраните игровой прогресс перед подтверждением.")
+            .setNegativeButton("Отмена",null).setPositiveButton("Применить",(d,w)->{
+                try { DriverZip.select(this,value); restartForDriver(); }
+                catch(IOException e) { notice(e.getMessage()); }
+            }).show();
+    }
+    private void showShaderPreparation() {
+        final android.app.Dialog dialog=new android.app.Dialog(this);
+        android.widget.LinearLayout content=new android.widget.LinearLayout(this);
+        content.setOrientation(1); content.setGravity(android.view.Gravity.CENTER);
+        int pad=(int)(24*getResources().getDisplayMetrics().density); content.setPadding(pad,pad,pad,pad);
+        content.setBackgroundColor(0xff14211d);
+        android.widget.TextView label=new android.widget.TextView(this);
+        label.setTextColor(0xffe6f4ec); label.setTextSize(17); label.setGravity(android.view.Gravity.CENTER);
+        label.setText("Подготовка шейдеров Vulkan…");
+        content.addView(label,new android.widget.LinearLayout.LayoutParams(-1,-2));
+        android.widget.ProgressBar progress=new android.widget.ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+        progress.setIndeterminate(true);
+        progress.setProgressTintList(android.content.res.ColorStateList.valueOf(0xff6ed8a3));
+        content.addView(progress,new android.widget.LinearLayout.LayoutParams(-1,pad));
+        dialog.setContentView(content); dialog.setCancelable(false);
+        dialog.show();
+        if(dialog.getWindow()!=null) dialog.getWindow().setLayout(Math.min(getResources().getDisplayMetrics().widthPixels-pad*2, pad*20),-2);
+        final android.os.Handler handler=new android.os.Handler(android.os.Looper.getMainLooper());
+        final long started=android.os.SystemClock.elapsedRealtime();
+        final File root=payload();
+        handler.post(new Runnable() {
+            @Override public void run() {
+                if(isFinishing()||isDestroyed()) { dialog.dismiss(); return; }
+                try {
+                    File f=new File(root,"port-warm-status");
+                    if(f.isFile()&&f.length()<1024) {
+                        String[] s=new String(java.nio.file.Files.readAllBytes(f.toPath()),StandardCharsets.UTF_8).trim().split(" ");
+                        if(s.length==4) {
+                            int done=Integer.parseInt(s[1]),total=Integer.parseInt(s[2]),bad=Integer.parseInt(s[3]);
+                            if("done".equals(s[0])) {
+                                File target=new File(root,"port-warm-target");
+                                java.nio.file.Files.copy(target.toPath(),new File(root,"port-warm-done").toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                                dialog.dismiss(); return;
+                            }
+                            if("error".equals(s[0])) {
+                                dialog.dismiss();
+                                new AlertDialog.Builder(GameActivity.this).setTitle("Подготовка Vulkan завершилась с ошибками")
+                                    .setMessage("Ошибок: "+bad+". Подробности в журнале. Можно попробовать системный драйвер или продолжить без гарантии корректной графики.")
+                                    .setPositiveButton("Системный драйвер",(d,w)->confirmDriver("system"))
+                                    .setNegativeButton("Продолжить",null).show(); return;
+                            }
+                            String phase="scan".equals(s[0])?"Проверка SPIR-V":"graphics".equals(s[0])?"Графические пайплайны":"compute".equals(s[0])?"Вычислительные пайплайны":"Подготовка Vulkan";
+                            label.setText(phase+"\n"+done+" / "+total+(bad>0?" · ошибок: "+bad:""));
+                            progress.setIndeterminate(total<=0);
+                            if(total>0) { progress.setMax(total); progress.setProgress(Math.min(done,total)); }
+                        }
+                    }
+                } catch(Exception ignored) {}
+                if(android.os.SystemClock.elapsedRealtime()-started>300000) {
+                    dialog.dismiss(); notice("Подготовка не подтвердила завершение. Проверьте журнал или перезапустите игру."); return;
+                }
+                handler.postDelayed(this,250);
+            }
+        });
+    }
     public void sharePortRuntimeLog() {
         runOnUiThread(() -> {
             File root=new File(getExternalFilesDir(null),"port-payload");
@@ -87,7 +166,7 @@ public class GameActivity extends NativeActivity {
             labels.add("Импорт драйвера из ZIP…"); values.add("import");
             labels.add("Скопировать диагностику графики"); values.add("graphics");
             labels.add("Скопировать журнал запуска"); values.add("log");
-            new AlertDialog.Builder(this).setTitle("Vulkan — после перезапуска")
+            new AlertDialog.Builder(this).setTitle("Vulkan-драйвер")
                 .setSingleChoiceItems(labels.toArray(new String[0]),Math.max(0,values.indexOf(choice)),(d,which)->{
                     d.dismiss();
                     String value=values.get(which);
@@ -98,8 +177,7 @@ public class GameActivity extends NativeActivity {
                         i.setType("*/*"); i.addCategory(Intent.CATEGORY_OPENABLE);
                         try { startActivityForResult(i,PICK_DRIVER); } catch(Exception e) { notice(e.getMessage()); }
                     } else {
-                        try { DriverZip.select(this,value); notice("Драйвер применяется при следующем запуске игры."); }
-                        catch(IOException e) { notice(e.getMessage()); }
+                        confirmDriver(value);
                     }
                 }).setNegativeButton("Отмена",null).show();
         });
@@ -110,13 +188,13 @@ public class GameActivity extends NativeActivity {
         if(request!=PICK_DRIVER) return;
         final android.net.Uri uri=data.getData();
         new AlertDialog.Builder(this).setTitle("Импорт Vulkan")
-            .setMessage("Драйвер содержит исполняемый код. Устанавливайте ZIP только из доверенного источника.")
+            .setMessage("Драйвер содержит исполняемый код. Устанавливайте ZIP только из доверенного источника. После импорта игра перезапустится и подготовит Vulkan-кеш. Сохраните прогресс перед подтверждением.")
             .setNegativeButton("Отмена",null).setPositiveButton("Импорт",(d,w)->{
                 Toast.makeText(this,"Импорт драйвера…",Toast.LENGTH_SHORT).show();
                 new Thread(()->{
                     try {
                         String lib=DriverZip.install(this,uri);
-                        runOnUiThread(()->notice(lib+" — применяется после полного перезапуска игры."));
+                        runOnUiThread(()->restartForDriver());
                     } catch(Exception e) { runOnUiThread(()->notice("Ошибка импорта: "+e.getMessage())); }
                 },"port-driver-import").start();
             }).show();

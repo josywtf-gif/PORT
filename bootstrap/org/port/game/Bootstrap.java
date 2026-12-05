@@ -82,11 +82,24 @@ public class Bootstrap extends Activity {
         new Thread(() -> {
             try {
                 File root;
-                synchronized (LOCK) { if (closed) return; root = prepare(); }
+                synchronized (LOCK) {
+                    if (closed) return;
+                    try(RandomAccessFile guard=new RandomAccessFile(new File(getFilesDir(),"port-game.lock"),"rw")) {
+                        java.nio.channels.FileLock held=null;
+                        for(int attempt=0;attempt<100&&!closed;attempt++) {
+                            held=guard.getChannel().tryLock();
+                            if(held!=null) break;
+                            Thread.sleep(100);
+                        }
+                        if(held==null) throw new IOException("Игровой процесс не завершился");
+                        try { root=prepare(); } finally { held.release(); }
+                    }
+                }
                 runOnUiThread(() -> {
                     if (closed || isFinishing()) return;
                     Intent i = new Intent(this, GameActivity.class);
                     i.putExtra("nx2a.data_root",root.getAbsolutePath());
+                    i.putExtra("port.warm",new File(root,"port-warm-request").isFile());
                     startActivity(i); finish();
                 });
             } catch (Exception e) {
@@ -166,7 +179,7 @@ public class Bootstrap extends Activity {
                 || !new File(stage,"RomFS").isDirectory()) throw new IOException("Cache verification failed");
             // Preserve runtime products across APK updates; the native cache reader checks the driver identity.
             // Copy only bounded, explicitly named products, never old game resources.
-            for(String name:new String[]{"vk_pipeline_cache.bin"}) {
+            for(String name:new String[]{"vk_pipelines.bin","vk_compute_pipes.bin"}) {
                 File old=new File(root,name);
                 if(old.isFile()&&old.length()<=256L*1024*1024)
                     try { Files.copy(old.toPath(),new File(stage,name).toPath(),StandardCopyOption.REPLACE_EXISTING); } catch(IOException ignored) {}
@@ -197,11 +210,28 @@ public class Bootstrap extends Activity {
         String oldValue=text(new FileInputStream(env));
         String oldDriver="";
         for(String row:oldValue.split("\\R")) if(row.startsWith("DM_VK_DRIVER=")) oldDriver=row.substring("DM_VK_DRIVER=".length());
-        if(!active.equals(oldDriver)) {
-            // A previous compiler interruption on another driver is not evidence against this one.
-            Files.deleteIfExists(new File(root,"vk_compute_skip.txt").toPath());
+        // The portable SPIR-V and pipeline recipes are not driver binaries.
+        // Invalidate only writable driver products, including after an OS or payload update.
+        File bundle=new File(root,"shaders.dmsv");
+        File target=new File(root,"port-warm-target"), ready=new File(root,"port-warm-done");
+        String identity=meta[1]+"\n"+android.os.Build.FINGERPRINT+"\n"+choice+"\n"+active;
+        boolean changed=!target.isFile()||!text(new FileInputStream(target)).equals(identity);
+        if(changed || !active.equals(oldDriver)) {
+            for(String name:new String[]{"vk_pipeline_cache.bin","vk_pipeline_cache.bin.tmp","vk_compute_skip.txt","port-warm-done","port-warm-status"})
+                Files.deleteIfExists(new File(root,name).toPath());
+            Files.write(target.toPath(),identity.getBytes(StandardCharsets.UTF_8));
         }
-        String value=oldValue.replaceAll("(?m)^DM_VK_DRIVER=.*\\R?", "");
+        boolean warm=bundle.isFile()&&(!ready.isFile()||!text(new FileInputStream(ready)).equals(identity));
+        File request=new File(root,"port-warm-request");
+        // An interrupted warm-up must not trap a device in an automatic crash loop.
+        // Keep the failure evidence and skip the optional preflight on the next launch.
+        if(warm && !changed && request.isFile()) warm=false;
+        if(warm) {
+            Files.deleteIfExists(new File(root,"port-warm-status").toPath());
+            Files.write(request.toPath(),identity.getBytes(StandardCharsets.UTF_8));
+        } else Files.deleteIfExists(request.toPath());
+        String value=oldValue.replaceAll("(?m)^DM_VK_DRIVER=.*\\R?", "").replaceAll("(?m)^PORT_VK_WARM=.*\\R?", "");
+        if(warm) value+="\nPORT_VK_WARM=1\n";
         if(!active.isEmpty()) value+="\nDM_VK_DRIVER="+active+"\n";
         DriverZip.prune(this,active);
         File temp=new File(root,"env.txt.port-new");
