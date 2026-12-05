@@ -45,7 +45,7 @@ def tree(root, prefix="", allow_links=False):
                 raise ValueError("Unsafe payload name")
             yield prefix + rel, p
 
-def cache_zip(data, romfs, mod, out, package, driver=None):
+def cache_zip(data, romfs, mod, out, package, driver=None, progress=lambda n: None):
     data = Path(data)
     if not (data / "mods").is_dir():
         raise ValueError("Rewritten game modules are missing")
@@ -98,13 +98,23 @@ def cache_zip(data, romfs, mod, out, package, driver=None):
     seen = set(inline)
     with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=1, allowZip64=False) as z:
         z.writestr("RomFS/", b"")
+        done = 0
+        last = -1
         for name, p in items:
             if name in seen:
                 raise ValueError("Duplicate payload path: " + name)
             seen.add(name)
-            z.write(p, name)
+            with p.open("rb") as src, z.open(name, "w") as dst:
+                for block in iter(lambda: src.read(CHUNK), b""):
+                    dst.write(block)
+                    done += len(block)
+                    percent = min(100, done * 100 // max(1, total))
+                    if percent != last:
+                        last = percent
+                        progress(percent)
         for name, value in inline.items():
             z.writestr(name, value)
+    progress(100)
     return total
 
 def digest_file(path):

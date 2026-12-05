@@ -1,0 +1,90 @@
+{
+  "android/app/src/main/java/com/nx/android/domain/GameApkExportService.kt": [
+    {
+      "old": "    val romfsAt: String,   // 散装游戏文件在哪：构建工作区；空 = 包自带 RomFS/",
+      "replacement": "    val romfsAt: String,   // RomFS location\n    val outputDir: String = \"\","
+    }
+  ],
+  "android/app/src/main/java/com/nx/android/ExportService.kt": [
+    {
+      "old": ".putExtra(PACK, game.pack.absolutePath).putExtra(ROMFS, game.romfsAt)",
+      "replacement": ".putExtra(PACK, game.pack.absolutePath).putExtra(ROMFS, game.romfsAt)\n                .putExtra(\"portOutputDir\", game.outputDir)"
+    },
+    {
+      "old": "            intent.getStringExtra(ROMFS) ?: \"\",",
+      "replacement": "            intent.getStringExtra(ROMFS) ?: \"\",\n            intent.getStringExtra(\"portOutputDir\") ?: \"\","
+    },
+    {
+      "old": "                    done(exportService.export(game, meta, { p -> onProgress(p) }, { }))",
+      "replacement": "                    done(runCatching { exportService.export(game, meta, { p -> onProgress(p) }, state::appendLog) }\n                        .getOrElse { GameApkExport.Result(false, it.message ?: \"Ошибка сборки\") })"
+    },
+    {
+      "old": "notification(state.game, stageText(p), p.fraction)",
+      "replacement": "notification(state.game, p.message.ifBlank { stageText(p) }, p.fraction.takeIf { it >= 0f })"
+    }
+  ],
+  "android/app/src/main/java/com/nx/android/appstate/ExportState.kt": [
+    {
+      "old": "    fun begin(game: String) {",
+      "replacement": "    var logs by mutableStateOf<List<String>>(emptyList())\n        private set\n\n    @Synchronized fun appendLog(line: String) {\n        logs = (logs + line.take(2000)).takeLast(120)\n    }\n\n    fun begin(game: String) {\n        logs = emptyList()"
+    }
+  ],
+  "android/app/src/main/java/com/nx/android/feature/gamedetail/GameDetailScreen.kt": [
+    {
+      "old": "    var apkEmail by remember { mutableStateOf(\"\") }",
+      "replacement": "    var apkEmail by remember { mutableStateOf(\"\") }\n    var apkOutputDir by remember(e.titleId) { mutableStateOf(e.source?.let { if (it.isDirectory) it else it.parentFile }?.absolutePath.orEmpty()) }"
+    },
+    {
+      "old": "return GameRef(e.titleId, e.label, pack.pack, pack.romfsAt)",
+      "replacement": "return GameRef(e.titleId, e.label, pack.pack, pack.romfsAt, apkOutputDir)"
+    },
+    {
+      "old": "        if (meta.packageName.isBlank()) return",
+      "replacement": "        if (meta.packageName.isBlank()) return\n        if (apkOutputDir.isBlank()) { actions.onToast(\"Выберите папку сохранения\"); return }"
+    },
+    {
+      "old": "exportService.export(ref, meta, { p -> exportState.onProgress(p) }, { })",
+      "replacement": "runCatching { exportService.export(ref, meta, { p -> exportState.onProgress(p) }, exportState::appendLog) }\n                        .getOrElse { GameApkExport.Result(false, it.message ?: \"Ошибка сборки\") }"
+    },
+    {
+      "old": "                OutlinedTextField(apkPackage, { apkPackage = it.trim() }, Modifier.fillMaxWidth(), singleLine = true,",
+      "replacement": "                Text(\"Папка: ${apkOutputDir.ifBlank { \"не выбрана\" }}\", style = MaterialTheme.typography.bodySmall)\n                TextButton(onClick = { onRequest(PickerRequest(PickerMode.DIR, emptySet(), File(apkOutputDir.ifBlank { \"/storage\" }), \"Папка сохранения APK\", onPicked = { apkOutputDir = it.absolutePath })) }) { Text(\"Изменить папку\") }\n                OutlinedTextField(apkPackage, { apkPackage = it.trim() }, Modifier.fillMaxWidth(), singleLine = true,"
+    },
+    {
+      "old": "if (p != null && p.stage != GameApkExport.Stage.BUILD) {",
+      "replacement": "if (p != null && p.fraction >= 0f) {"
+    },
+    {
+      "old": "                    if (p != null && p.stage == GameApkExport.Stage.MOVE) {",
+      "replacement": "                    p?.let { if (it.message.isNotBlank()) Text(it.message, style = MaterialTheme.typography.bodySmall) }\n                    if (p != null && p.fraction >= 0f) Text(\"${(p.fraction * 100).toInt()}%\")\n                    val logScroll = rememberScrollState()\n                    LaunchedEffect(exportState.logs.size, exportState.logs.lastOrNull()) { logScroll.scrollTo(logScroll.maxValue) }\n                    androidx.compose.foundation.text.selection.SelectionContainer {\n                        Column(Modifier.fillMaxWidth().heightIn(max = 220.dp).verticalScroll(logScroll)) {\n                            exportState.logs.forEach { Text(it, fontSize = 11.sp) }\n                        }\n                    }\n                    if (p != null && p.stage == GameApkExport.Stage.MOVE) {"
+    },
+    {
+      "old": "                    if (r.ok) {\n                        Text(if (r.apkPath.isNotEmpty())",
+      "replacement": "                    if (exportState.logs.isNotEmpty()) {\n                        androidx.compose.foundation.text.selection.SelectionContainer {\n                            Text(exportState.logs.takeLast(8).joinToString(\"\\n\"), Modifier.heightIn(max = 160.dp).verticalScroll(rememberScrollState()), fontSize = 11.sp)\n                        }\n                    }\n                    if (r.ok) {\n                        Text(if (r.apkPath.isNotEmpty())"
+    }
+  ],
+  "android/app/src/main/res/xml/file_paths.xml": [
+    {
+      "old": "    <external-files-path name=\"port-exports\" path=\"port-exports/\" />",
+      "replacement": "    <external-files-path name=\"port-exports\" path=\"port-exports/\" />\n    <external-path name=\"port-game-output\" path=\".\" />"
+    }
+  ],
+  "porter/export_apk.py": [
+    {
+      "old": "def build_host(tid: str, out: Path, jobs: int) -> Path:",
+      "replacement": "def build_host(tid: str, out: Path, jobs: int, emit=print) -> Path:"
+    },
+    {
+      "old": "    r = subprocess.run(args, capture_output=True, text=True, errors='replace', env=env)\n    so = out / 'libdmhost.so'\n    if r.returncode or not so.is_file():\n        from porter.port_export_profile import host_error_detail\n        raise BuildError('the host did not build: ' + host_error_detail(r.stderr, r.stdout))",
+      "replacement": "    from collections import deque\n    tail = deque(maxlen=50)\n    with subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace', env=env) as process:\n        for line in process.stdout:\n            line = line.rstrip()\n            tail.append(line)\n            emit(line)\n        code = process.wait()\n    so = out / 'libdmhost.so'\n    if code or not so.is_file():\n        from porter.port_export_profile import host_error_detail\n        raise BuildError('the host did not build: ' + host_error_detail('\\n'.join(tail), ''))"
+    },
+    {
+      "old": "            so = build_host(tid, Path(t), jobs)",
+      "replacement": "            so = build_host(tid, Path(t), jobs, emit)\n            emit('PORT_PROGRESS 35 Игровой модуль готов')"
+    },
+    {
+      "old": "                    emit('PORT: packing game resources and selected mod')\n                    total = port_full_apk.cache_zip(data, romfs, mod, cache, man['package'], driver)\n                    emit('PORT: streaming APK and signing')\n                    size = port_full_apk.repack(base, cache, out, key, total, driver, apksign)",
+      "replacement": "                    emit('PORT_PROGRESS 40 Упаковка игровых ресурсов')\n                    total = port_full_apk.cache_zip(data, romfs, mod, cache, man['package'], driver,\n                        progress=lambda n: emit(f'PORT_PROGRESS {40 + n * 35 // 100} Упаковка кэша: {n}%'))\n                    emit('PORT_PROGRESS 75 Запись и подпись APK')\n                    size = port_full_apk.repack(base, cache, out, key, total, driver, apksign)\n                    emit('PORT_PROGRESS 99 Проверка результата')"
+    }
+  ]
+}
