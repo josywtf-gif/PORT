@@ -23,10 +23,19 @@ public class GameActivity extends NativeActivity {
         } catch(IOException e) { throw new IllegalStateException(e); }
         super.onCreate(state);
         if(getIntent().getBooleanExtra("port.warm",false)) showShaderPreparation();
+        else if(getIntent().getBooleanExtra("port.warm.interrupted",false)) {
+            new AlertDialog.Builder(this).setTitle("Предыдущая подготовка Vulkan не завершилась")
+                .setMessage("Автоматический прогрев пропущен, чтобы избежать повторного сбоя драйвера. Можно продолжить игру, повторить подготовку или выбрать системный драйвер.")
+                .setPositiveButton("Системный",(d,w)->confirmDriver("system"))
+                .setNeutralButton("Повторить",(d,w)->{
+                    try { confirmDriver(DriverZip.selected(this)); } catch(IOException e) { notice(e.getMessage()); }
+                }).setNegativeButton("Продолжить",null).show();
+        }
     }
     private void restartForDriver() {
         Intent i=new Intent(this,Bootstrap.class);
         i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        i.putExtra("port.force.warm",true);
         startActivity(i);
         finish();
     }
@@ -69,7 +78,8 @@ public class GameActivity extends NativeActivity {
                             int done=Integer.parseInt(s[1]),total=Integer.parseInt(s[2]),bad=Integer.parseInt(s[3]);
                             if("done".equals(s[0])) {
                                 File target=new File(root,"port-warm-target");
-                                java.nio.file.Files.copy(target.toPath(),new File(root,"port-warm-done").toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                                java.nio.file.Files.copy(target.toPath(),new File(root,"port-warm-done.part").toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                                java.nio.file.Files.move(new File(root,"port-warm-done.part").toPath(),new File(root,"port-warm-done").toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING);
                                 dialog.dismiss(); return;
                             }
                             if("error".equals(s[0])) {

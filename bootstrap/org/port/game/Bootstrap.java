@@ -18,7 +18,7 @@ public class Bootstrap extends Activity {
     private static final Object LOCK = new Object();
     private ProgressBar bar;
     private TextView message;
-    private volatile boolean closed, warmRequested;
+    private volatile boolean closed, warmRequested, warmInterrupted;
     private int shownProgress;
     private android.animation.ValueAnimator progressAnim;
     @Override public void onCreate(Bundle b) {
@@ -100,6 +100,7 @@ public class Bootstrap extends Activity {
                     Intent i = new Intent(this, GameActivity.class);
                     i.putExtra("nx2a.data_root",root.getAbsolutePath());
                     i.putExtra("port.warm",warmRequested);
+                    i.putExtra("port.warm.interrupted",warmInterrupted);
                     startActivity(i); finish();
                 });
             } catch (Exception e) {
@@ -177,13 +178,8 @@ public class Bootstrap extends Activity {
             StringBuilder hex=new StringBuilder(); for(byte v:digest.digest()) hex.append(String.format(Locale.ROOT,"%02x",v&255));
             if(done!=total || !hex.toString().equals(meta[1]) || !new File(stage,"mods").isDirectory()
                 || !new File(stage,"RomFS").isDirectory()) throw new IOException("Cache verification failed");
-            // Preserve runtime products across APK updates; the native cache reader checks the driver identity.
-            // Copy only bounded, explicitly named products, never old game resources.
-            for(String name:new String[]{"vk_pipelines.bin","vk_compute_pipes.bin"}) {
-                File old=new File(root,name);
-                if(old.isFile()&&old.length()<=256L*1024*1024)
-                    try { Files.copy(old.toPath(),new File(stage,name).toPath(),StandardCopyOption.REPLACE_EXISTING); } catch(IOException ignored) {}
-            }
+            // A changed payload may contain different shaders or pipeline-state recipes.
+            // Keep recipes for driver changes within the same payload, not across APK updates.
             File[] captures=new File(root,"captured_shaders").listFiles((dir,name)->name.matches("[0-9a-f]{16}\\.bin"));
             if(captures!=null&&captures.length<=8192) {
                 File target=new File(stage,"captured_shaders"); target.mkdirs(); long bytes=0;
@@ -215,7 +211,8 @@ public class Bootstrap extends Activity {
         File bundle=new File(root,"shaders.dmsv");
         File target=new File(root,"port-warm-target"), ready=new File(root,"port-warm-done");
         String identity=meta[1]+"\n"+android.os.Build.FINGERPRINT+"\n"+choice+"\n"+active;
-        boolean changed=!target.isFile()||!text(new FileInputStream(target)).equals(identity);
+        boolean changed=getIntent().getBooleanExtra("port.force.warm",false)
+            ||!target.isFile()||!text(new FileInputStream(target)).equals(identity);
         if(changed || !active.equals(oldDriver)) {
             for(String name:new String[]{"vk_pipeline_cache.bin","vk_pipeline_cache.bin.tmp","vk_compute_skip.txt","port-warm-done","port-warm-status"})
                 Files.deleteIfExists(new File(root,name).toPath());
@@ -226,7 +223,8 @@ public class Bootstrap extends Activity {
         // An interrupted warm-up must not trap a device in an automatic crash loop.
         // Keep the failure evidence and skip the optional preflight on the next launch.
         if(warm && !changed && request.isFile()) {
-            // Keep the marker until the driver changes; do not retry an interrupted compiler every other launch.
+            // Keep the marker until the driver changes or the player explicitly retries.
+            warmInterrupted=true;
             warm=false;
         }
         if(warm) {
