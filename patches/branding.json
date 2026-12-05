@@ -21,6 +21,14 @@
     {
       "old": "<uses-permission android:name=\"android.permission.INTERNET\" />",
       "replacement": "<uses-permission android:name=\"android.permission.INTERNET\" />\n    <uses-permission android:name=\"android.permission.REQUEST_INSTALL_PACKAGES\" />"
+    },
+    {
+      "old": "android:name=\".MainActivity\"\n            android:launchMode=\"singleTop\"\n            android:screenOrientation=\"sensorLandscape\"",
+      "replacement": "android:name=\".MainActivity\"\n            android:launchMode=\"singleTop\"\n            android:screenOrientation=\"portrait\""
+    },
+    {
+      "old": "android:name=\".game.GameActivity\"\n            android:process=\":play\"",
+      "replacement": "android:name=\".game.GameActivity\"\n            android:enabled=\"false\"\n            android:process=\":play\""
     }
   ],
   "android/app/src/main/res/xml/file_paths.xml": [
