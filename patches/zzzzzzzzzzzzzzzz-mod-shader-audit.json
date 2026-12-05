@@ -1,0 +1,18 @@
+{
+  "nxnative/dm/gfx/tools/shader_split.py": [
+    {
+      "old": "        img = nso_image(mainnso)",
+      "replacement": "        if mainnso == '-':\n            # Standalone overlay audit uses the exact selected mod tree, no substitute executable.\n            if uepak.shader_archive_sources(romfs):\n                red('overlay contains Unreal shader archives requiring the game decoder')\n            continue\n        img = nso_image(mainnso)"
+    },
+    {
+      "old": "    aoc = os.environ.get('DM_SPLIT_AOC')",
+      "replacement": "    aoc = os.environ.get('DM_SPLIT_AOC') if main_l != '-' else None"
+    }
+  ],
+  "porter/export_apk.py": [
+    {
+      "old": "                validate_shader_inventory(data / 'shaders.dmsv', data / 'shaders.dmsv.report.json')",
+      "replacement": "                validate_shader_inventory(data / 'shaders.dmsv', data / 'shaders.dmsv.report.json')\n                if mod:\n                    from porter.port_mod_shaders import audit\n                    found = audit(mod, data / 'shaders.dmsv', tid, DM, jobs)\n                    emit(f'PORT: verified {found} shader keys in selected mods')"
+    }
+  ]
+}

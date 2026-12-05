@@ -23,6 +23,7 @@ python3 "$root/tests/test_export_profile.py" "$dest"
 python3 "$root/tests/test_capture_import.py" "$dest"
 python3 "$root/tests/test_shader_inventory.py" "$dest"
 python3 "$root/tests/test_shader_cache.py" "$dest"
+python3 "$root/tests/test_mod_shaders.py" "$dest"
 bash packaging/android-apk/build_apk.sh debug --payload-ref HEAD --edge-ref HEAD
 cd android
 ./gradlew :app:testDebugUnitTest --tests 'com.nx.android.data.ModsTest' --console=plain
