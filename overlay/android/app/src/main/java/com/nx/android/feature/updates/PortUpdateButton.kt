@@ -27,12 +27,14 @@ fun PortUpdateButton(version: String) {
     val scope = rememberCoroutineScope()
     var progress by remember(version) { mutableStateOf<Float?>(null) }
     var busy by remember(version) { mutableStateOf(false) }
+    var verified by remember(version) { mutableStateOf(false) }
     var status by remember(version) { mutableStateOf("") }
     var job by remember(version) { mutableStateOf<Job?>(null) }
     Column {
         TextButton(enabled = !busy, onClick = {
             if (UpdateVersion.parse(version) == null) return@TextButton
             busy = true
+            verified = false
             progress = null
             status = "Загрузка обновления"
             job = scope.launch {
@@ -75,6 +77,7 @@ fun PortUpdateButton(version: String) {
                         val new = downloaded.signingInfo?.apkContentsSigners?.toSet() ?: error("Missing signature")
                         check(old == new) { "Signature mismatch" }
                     }
+                    verified = true
                     progress = 1f
                     if (!context.packageManager.canRequestPackageInstalls()) {
                         status = "Разрешите установку из этого источника и нажмите «Установить»"
@@ -84,8 +87,11 @@ fun PortUpdateButton(version: String) {
                         status = "Подтвердите установку"
                     }
                 } catch (e: CancellationException) {
+                    verified = false
                     id?.let { manager.remove(it) }; throw e
                 } catch (e: Exception) {
+                    verified = false
+                    progress = null
                     id?.let { manager.remove(it) }
                     status = e.message ?: "Ошибка обновления"
                 } finally { busy = false }
@@ -101,7 +107,7 @@ fun PortUpdateButton(version: String) {
             TextButton(onClick = { job?.cancel(); status = "Отменено" }) { Text("Отмена") }
         }
         if (status.isNotBlank()) Text(status)
-        if (!busy && progress == 1f) TextButton(onClick = {
+        if (!busy && verified) TextButton(onClick = {
             runCatching {
                 val dest = File(context.getExternalFilesDir(null), "port-updates/PORT-$version.apk")
                 check(context.packageManager.canRequestPackageInstalls()) { "Разрешите установку APK" }
