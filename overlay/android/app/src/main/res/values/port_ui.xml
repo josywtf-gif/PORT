@@ -17,4 +17,14 @@
     <string name="port_export_apk">Build APK</string>
     <string name="port_apk_options">APK options</string>
     <string name="port_install_separate">Export and install the game as a separate APK. PORT is not a game player.</string>
+    <string name="port_choose_sources">Choose source files</string>
+    <string name="port_updates_dlc">Updates and DLC</string>
+    <string name="port_mods">Atmosphère mods</string>
+    <string name="port_compile_options">Compilation options</string>
+    <string name="port_begin_compile">Start compilation</string>
+    <string name="port_choose_folder">Choose game folder</string>
+    <string name="port_updates_hint">Updates and DLC are detected next to the base game, including first-level subfolders. Choose a folder containing a single game or select the base file.</string>
+    <string name="port_rescan">Rescan</string>
+    <string name="port_select_first">Choose a source and identify the game first.</string>
+    <string name="port_mods_hint">Select RomFS mods to embed in the exported APK. Last enabled wins on conflicting files.</string>
 </resources>

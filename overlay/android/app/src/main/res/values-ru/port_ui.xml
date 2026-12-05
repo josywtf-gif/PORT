@@ -17,4 +17,14 @@
     <string name="port_export_apk">Собрать APK</string>
     <string name="port_apk_options">Параметры APK</string>
     <string name="port_install_separate">Соберите и установите игру отдельным APK. PORT не запускает игры.</string>
+    <string name="port_choose_sources">Выбрать исходные файлы</string>
+    <string name="port_updates_dlc">Обновления и DLC</string>
+    <string name="port_mods">Модификации Atmosphère</string>
+    <string name="port_compile_options">Параметры компиляции</string>
+    <string name="port_begin_compile">Начать компиляцию</string>
+    <string name="port_choose_folder">Выбрать папку игры</string>
+    <string name="port_updates_hint">Обновления и DLC определяются рядом с основной игрой, в том числе во вложенных папках первого уровня. Выберите папку с одной игрой или основной файл.</string>
+    <string name="port_rescan">Пересканировать</string>
+    <string name="port_select_first">Сначала выберите исходник и дождитесь определения игры.</string>
+    <string name="port_mods_hint">Выберите RomFS-моды для включения в APK. При совпадении файла побеждает последний включённый мод.</string>
 </resources>
