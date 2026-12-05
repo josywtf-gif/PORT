@@ -1,0 +1,132 @@
+{
+  "nxnative/dm/android/apk/mkapk.py": [
+    {
+      "old": "    if ARGS.dex: entries += [('classes.dex', open(ARGS.dex, 'rb').read(), 4)]   # the launcher\n",
+      "replacement": ""
+    },
+    {
+      "old": "'configChanges': 0x0101001f, 'screenOrientation':",
+      "replacement": "'process': 0x01010011, 'configChanges': 0x0101001f, 'screenOrientation':"
+    },
+    {
+      "old": "('activity', [(True, 'name', ARGS.activity), (True, 'exported', True), (True, 'configChanges', ('hex', CONFIG_CHANGES))] +",
+      "replacement": "('activity', [(True, 'name', ARGS.activity), (True, 'exported', not bool(ARGS.dex)), (True, 'configChanges', ('hex', CONFIG_CHANGES))] + ([(True, 'process', ':game')] if ARGS.activity == 'org.port.game.GameActivity' else []) +"
+    }
+  ],
+  "porter/export_apk.py": [
+    {
+      "old": "version_code: int = 1, label: str = '', package: str = '', version_name: str = '') -> int:",
+      "replacement": "version_code: int = 1, label: str = '', package: str = '', version_name: str = '', bootstrap: bool = False) -> int:"
+    },
+    {
+      "old": "    if profile_landscape(title_id_of(man)): args += ['--landscape']",
+      "replacement": "    if bootstrap:\n        dex = Path(__file__).with_name('port_bootstrap.dex')\n        if not dex.is_file(): raise BuildError('PORT bootstrap dex is missing')\n        args += ['--dex', str(dex), '--launcher-activity', 'org.port.game.Bootstrap', '--activity', 'org.port.game.GameActivity']\n    if profile_landscape(title_id_of(man)): args += ['--landscape']"
+    },
+    {
+      "old": "package: str = None, version_name: str = None, jobs: int = 8, emit=print) -> dict:",
+      "replacement": "package: str = None, version_name: str = None, jobs: int = 8, emit=print, romfs: Path = None, mod: Path = None) -> dict:"
+    },
+    {
+      "old": "            size = pack_apk(so, out, key, man, data, driver=driver,\n                            version_code=version_code(str(man.get('version') or '1.0'), vercode_offset),\n                            label=str(man.get('name') or man.get('display') or ''), package=package,\n                            version_name=version_name or '')\n        if not set_driver(data, driver):",
+      "replacement": "            base = Path(t) / 'base.apk' if romfs else out\n            size = pack_apk(so, base, key, man, data, driver=driver,\n                            version_code=version_code(str(man.get('version') or '1.0'), vercode_offset),\n                            label=str(man.get('name') or man.get('display') or ''), package=package,\n                            version_name=version_name or '', bootstrap=bool(romfs))\n            if romfs:\n                from porter import port_full_apk\n                import re\n                if not re.fullmatch(r'[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+', man['package']):\n                    raise BuildError('Invalid package name')\n                sys.path.insert(0, str(DM / 'android/apk'))\n                try:\n                    import apksign\n                    cache = Path(t) / 'port-cache.zip'\n                    emit('PORT: packing game resources and selected mod')\n                    total = port_full_apk.cache_zip(data, romfs, mod, cache, man['package'], driver)\n                    emit('PORT: streaming APK and signing')\n                    size = port_full_apk.repack(base, cache, out, key, total, driver, apksign)\n                finally: sys.path.pop(0)\n        if not romfs and not set_driver(data, driver):"
+    }
+  ],
+  "porter/phone_cli.py": [
+    {
+      "old": "    ex.add_argument('--out', required=True, help='the APK to write')",
+      "replacement": "    ex.add_argument('--out', required=True, help='the APK to write')\n    ex.add_argument('--full-romfs', default='', help='PORT: embed all game data from this RomFS directory')\n    ex.add_argument('--full-mod', default='', help='PORT: embed selected RomFS overlay')"
+    },
+    {
+      "old": "version_name=a.version_name or None, jobs=a.jobs, emit=emit)",
+      "replacement": "version_name=a.version_name or None, jobs=a.jobs, emit=emit,\n                        romfs=Path(a.full_romfs) if a.full_romfs else None,\n                        mod=Path(a.full_mod) if a.full_mod else None)"
+    }
+  ],
+  "android/app/src/main/java/com/nx/android/data/GameApkExporter.kt": [
+    {
+      "old": "packageName: String = \"\", versionName: String = \"\", log: (String) -> Unit): GameApkBuild {",
+      "replacement": "packageName: String = \"\", versionName: String = \"\", romfs: File? = null, mod: File? = null, log: (String) -> Unit): GameApkBuild {"
+    },
+    {
+      "old": "args(dataFolder, apk, key, driver, vercodeOffset, packageName, versionName))",
+      "replacement": "args(dataFolder, apk, key, driver, vercodeOffset, packageName, versionName, romfs, mod))"
+    },
+    {
+      "old": "packageName: String = \"\", versionName: String = \"\"): List<String> {",
+      "replacement": "packageName: String = \"\", versionName: String = \"\", romfs: File? = null, mod: File? = null): List<String> {"
+    },
+    {
+      "old": "            if (driver != null) args += listOf(\"--driver\", driver.absolutePath)",
+      "replacement": "            if (driver != null) args += listOf(\"--driver\", driver.absolutePath)\n            if (romfs != null) args += listOf(\"--full-romfs\", romfs.absolutePath)\n            if (mod != null) args += listOf(\"--full-mod\", mod.absolutePath)"
+    }
+  ],
+  "android/app/src/main/java/com/nx/android/domain/GameApkExport.kt": [
+    {
+      "old": "        val moved: Boolean = false,",
+      "replacement": "        val moved: Boolean = false,\n        val apkPath: String = \"\","
+    }
+  ],
+  "android/app/src/main/java/com/nx/android/data/GameApkExportServiceImpl.kt": [
+    {
+      "old": "        val gameDir = GameApkExport.gameFilesDir(packageName)\n        // the APK is a temporary file in the App's own cache: it is installed over the wire and then it is\n        // gone — nothing lands in the player's storage\n        val apk = File(paths.tmp, \"export-${game.titleId}.apk\")\n        apk.delete()\n        val romfs = if (game.romfsAt.isNotEmpty()) File(game.romfsAt) else File(game.pack, PortablePack.ROMFS)\n        if (!romfs.isDirectory) return fail(\"no_romfs\")\n\n        // the room: the APK on the App's own volume, the data in the game's own directory\n        if (freeBytes(paths.tmp) < GameApkExport.APK_LIMIT_WITH_DRIVER) return fail(\"no_space\")\n        val dataBytes = dataBytes(game, romfs)\n        if (freeBytes(File(gameDir)) < dataBytes) return fail(\"no_space\")\n\n        val env = File(game.pack, PortablePack.ENV).takeIf { it.isFile }?.readText().orEmpty()\n\n        // 1. the APK, into the folder the player picked (the porter reads the pack itself: the manifest, the\n        //    icon and the theme are what the APK carries — the data is not part of it)\n        onProgress(GameApkExport.Progress(GameApkExport.Stage.BUILD, 0f))\n        val driver = GameApkExport.envValue(env, \"DM_VK_DRIVER\")?.let { File(it) }?.takeIf { it.isFile }\n        val built = exporter.build(game.pack, apk, keyFile(), driver, nextOffset(game.titleId), packageName,\n            meta.versionName.ifBlank { \"1.0.0\" }) { log(it) }\n        if (!built.ok) {\n            apk.delete()\n            return fail(built.reason.ifEmpty { \"build_failed\" })\n        }\n\n        // 2. the install: the APK goes down the wire into the package manager. `-d` allows a downgrade: the\n        //    player's copy may carry a higher versionCode (an export made when the count was higher), and a\n        //    fresh export must still install over it\n        onProgress(GameApkExport.Progress(GameApkExport.Stage.INSTALL, 0f))\n        try {\n            val answer = runCatching {\n                AdbChannels.exec(context, \"cmd package install -r -d -S ${apk.length()}\",\n                    apk.inputStream().buffered(),\n                    { sent -> onProgress(GameApkExport.Progress(GameApkExport.Stage.INSTALL,\n                        (sent.toFloat() / apk.length().toFloat()).coerceIn(0f, 1f))) },\n                    WIRE_IDLE_TIMEOUT_MS)\n                }.onFailure {\n                    Log.i(TAG, \"the streamed install failed: ${it.message}\")\n                    log(\"[RED] the game could not be installed: ${it.message}\")\n                }.getOrNull()\n            if (answer == null || !answer.contains(\"Success\")) {\n                log(\"[RED] the game did not install: ${answer?.trim()?.lineSequence()?.lastOrNull() ?: \"no answer\"}\")\n                return GameApkExport.Result(ok = false, failure = \"install_failed\", detail = answer?.takeLast(300),\n                    packageName = packageName, size = built.size)\n            }\n\n            // 3. the data into the game's own directory\n            val moved = moveData(game, packageName, onProgress, log)\n            if (!moved) {\n                // the game is on the phone: only the data is missing, and moving it again is one tap\n                return GameApkExport.Result(ok = false, failure = \"move_failed\",\n                    packageName = packageName, size = built.size, installed = true)\n            }\n            onProgress(GameApkExport.Progress(GameApkExport.Stage.DONE, 1f))\n            return GameApkExport.Result(ok = true, packageName = packageName,\n                size = built.size, installed = true, moved = true)\n        } finally {\n            apk.delete()   // the game is installed; the installer's file has done its job\n        }\n    }\n\n",
+      "replacement": "        if (!packageName.matches(Regex(\"[a-z][a-z0-9_]*(\\\\.[a-z][a-z0-9_]*)+\")) || packageName == context.packageName)\n            return fail(\"no_package\")\n        val dir = File(context.getExternalFilesDir(null) ?: return fail(\"no_space\"), \"port-exports\")\n        if (!dir.isDirectory && !dir.mkdirs()) return fail(\"no_space\")\n        val apk = File(dir, \"$packageName.apk\")\n        val romfs = if (game.romfsAt.isNotEmpty()) File(game.romfsAt) else File(game.pack, PortablePack.ROMFS)\n        if (!romfs.isDirectory) return fail(\"no_romfs\")\n        val envFile = File(game.pack, PortablePack.ENV)\n        val env = envFile.takeIf { it.isFile }?.readText().orEmpty()\n        val store = ModStore(prefs, game.titleId, paths.mods)\n        val overlay = store.launchOverlay(envFile)\n        if (overlay.reason == \"conflict\" || overlay.reason == \"missing\")\n            return fail(\"Selected mod missing or conflicts with an external overlay\")\n        val dataBytes = dataBytes(game, romfs) + (overlay.romfs?.let { GameApkExport.treeBytes(it) } ?: 0L)\n        if (dataBytes > 1800L * 1024 * 1024) return fail(\"Full APK exceeds 1800 MiB\")\n        if (freeBytes(paths.tmp) < dataBytes * 2 + 128L * 1024 * 1024 || freeBytes(dir) < dataBytes + 64L * 1024 * 1024) return fail(\"no_space\")\n        onProgress(GameApkExport.Progress(GameApkExport.Stage.BUILD, 0f))\n        val driver = GameApkExport.envValue(env, \"DM_VK_DRIVER\")?.let { File(it) }?.takeIf { it.isFile }\n        val built = exporter.build(game.pack, apk, keyFile(), driver, nextOffset(game.titleId), packageName,\n            meta.versionName.ifBlank { \"1.0.0\" }, romfs, overlay.romfs) { log(it) }\n        if (!built.ok) return fail(built.reason.ifEmpty { \"build_failed\" })\n        onProgress(GameApkExport.Progress(GameApkExport.Stage.DONE, 1f))\n        return GameApkExport.Result(ok = true, packageName = packageName, size = built.size, apkPath = apk.absolutePath)\n    }\n\n"
+    }
+  ],
+  "android/app/src/main/res/xml/file_paths.xml": [
+    {
+      "old": "<cache-path name=\"build-logs\"",
+      "replacement": "<external-files-path name=\"port-exports\" path=\"port-exports/\" />\n    <cache-path name=\"build-logs\""
+    }
+  ],
+  "android/app/src/main/java/com/nx/android/feature/gamedetail/GameDetailScreen.kt": [
+    {
+      "old": "        apkStep = 0\n        val saved = apkMetaStore.read(e.titleId)",
+      "replacement": "        apkStep = 1\n        val saved = apkMetaStore.read(e.titleId)"
+    },
+    {
+      "old": "description = \"power by nx2arm\"",
+      "replacement": "description = \"Powered by PORT\""
+    },
+    {
+      "old": "QuietButton(locale.str(R.string.common_cancel), onClick = { apkStep = 0 })\n                    CapsuleButton(locale.str(R.string.lib_apk_export_confirm),",
+      "replacement": "QuietButton(locale.str(R.string.common_cancel), onClick = { closeApkDialogs() })\n                    CapsuleButton(\"Собрать полный APK\","
+    },
+    {
+      "old": "Text(locale.str(R.string.lib_apk_export_done), style = MaterialTheme.typography.bodyMedium)",
+      "replacement": "Text(if (r.apkPath.isNotEmpty()) \"APK с кэшем готов: ${r.apkPath}\" else locale.str(R.string.lib_apk_export_done), style = MaterialTheme.typography.bodyMedium)"
+    },
+    {
+      "old": "                    r.ok -> TextButton(onClick = { exportState.clear() }) {\n                        Text(locale.str(R.string.common_ok))\n                    }",
+      "replacement": "                    r.ok -> TextButton(onClick = {\n                        if (r.apkPath.isNotEmpty()) {\n                            runCatching {\n                                val uri = androidx.core.content.FileProvider.getUriForFile(context, \"${context.packageName}.fileprovider\", File(r.apkPath))\n                                context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW)\n                                    .setDataAndType(uri, \"application/vnd.android.package-archive\")\n                                    .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION))\n                            }.onFailure { actions.onToast(it.message ?: \"Не удалось открыть установщик\") }\n                        } else exportState.clear()\n                    }) { Text(if (r.apkPath.isNotEmpty()) \"Установить APK\" else locale.str(R.string.common_ok)) }"
+    }
+  ],
+  "nxnative/dm/android/overlay_layout.h": [
+    {
+      "old": "OVM_OUTLINE, OVM_SIZE, OVM_ZONE, OVM_RESUME,",
+      "replacement": "OVM_OUTLINE, OVM_SIZE, OVM_ZONE, OVM_PORT_DRIVER, OVM_RESUME,"
+    },
+    {
+      "old": "{OVM_SR, OVM_STRETCH, OVM_SHARP, OVM_FRAMEGEN, OVM_FG_TARGET, OVM_FG_IMPORT, -1, -1, -1, -1, -1},",
+      "replacement": "{OVM_SR, OVM_STRETCH, OVM_SHARP, OVM_PORT_DRIVER, OVM_FRAMEGEN, OVM_FG_TARGET, OVM_FG_IMPORT, -1, -1, -1, -1},"
+    }
+  ],
+  "nxnative/dm/android/gfx_vk_present.c": [
+    {
+      "old": "    case OVM_MODE: return TR(\"Mode\", \"模式\");",
+      "replacement": "    case OVM_MODE: return TR(\"Resolution mode\", \"模式\");\n    case OVM_PORT_DRIVER: return \"Vulkan driver\";"
+    },
+    {
+      "old": "    case OVM_AUDIO: return TR(\"Select\", \"选择\");",
+      "replacement": "    case OVM_AUDIO: return TR(\"Select\", \"选择\");\n    case OVM_PORT_DRIVER: return getenv(\"PORT_STANDALONE\") ? \"Select / restart\" : \"In library\";"
+    }
+  ],
+  "nxnative/dm/android/front_android.c": [
+    {
+      "old": "static void menu_audio(void) {",
+      "replacement": "static void menu_port_driver(void) {\n    if (!g_host.vm || !g_host.activity || !getenv(\"PORT_STANDALONE\")) return;\n    JNIEnv *e = NULL; int attached = 0;\n    if ((*g_host.vm)->GetEnv(g_host.vm, (void **)&e, JNI_VERSION_1_6) != JNI_OK) {\n        if ((*g_host.vm)->AttachCurrentThread(g_host.vm, &e, NULL) != JNI_OK) return;\n        attached = 1;\n    }\n    jclass c = (*e)->GetObjectClass(e, g_host.activity);\n    jmethodID m = c ? (*e)->GetMethodID(e, c, \"openPortDriverMenu\", \"()V\") : NULL;\n    if (m) (*e)->CallVoidMethod(e, g_host.activity, m);\n    if ((*e)->ExceptionCheck(e)) (*e)->ExceptionClear(e);\n    if (c) (*e)->DeleteLocalRef(e, c);\n    if (attached) (*g_host.vm)->DetachCurrentThread(g_host.vm);\n}\nstatic void menu_audio(void) {"
+    },
+    {
+      "old": "    else if (item == OVM_SR) {",
+      "replacement": "    else if (item == OVM_PORT_DRIVER) { menu_port_driver(); }\n    else if (item == OVM_SR) {"
+    }
+  ]
+}
