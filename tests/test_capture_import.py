@@ -1,8 +1,12 @@
-import hashlib, struct, tempfile, unittest, zipfile, sys
+import hashlib, struct, tempfile, unittest, zipfile, sys, zlib
 from pathlib import Path
 sys.path.insert(0, str(Path(sys.argv.pop(1))))
 from porter.port_capture_import import import_captures
 from porter.port_shader_preflight import capture
+from pathlib import Path
+# Tools are copied into the prepared upstream tree by the normal build.
+sys.path.insert(0,str(Path(__import__("porter").__file__).resolve().parents[1]/"nxnative/dm/gfx/tools"))
+from port_engine import detect, scan_ue4, inflate
 
 class ImportTest(unittest.TestCase):
     def test_import_and_reject(self):
@@ -49,4 +53,34 @@ class ImportTest(unittest.TestCase):
             with self.assertRaises(ValueError): invoke()
             self.assertFalse(work.exists())
 
+    def test_existing_nvn_progress_is_recognized(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d); host=root/"host"; work=root/"scratch"
+            host.write_text("#!"+sys.executable+"\nprint('[dm] 47.515s [nvn] timing up to frame 2700: frame time p50 16.75')\n")
+            n, detail=capture(host,root,root,None,root/"map",root/"captures",work,root/"log",dict(__import__("os").environ),require_present=True,timeout=5)
+            self.assertEqual(n,0); self.assertIn("2700",detail); self.assertFalse(work.exists())
+
+    def test_ue4_iostore_two_compressed_blocks(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d); toc=root/"game.utoc"
+            raw=[b"abcdefgh",b"ijklmnop"]
+            packed=[zlib.compress(x) for x in raw]
+            h=bytearray(144); h[:16]=b"-==--==--==--==-"; h[16]=2
+            struct.pack_into("<9I",h,20,144,1,2,12,1,32,8,0,1)
+            rec=b""
+            for off,block in zip((0,len(packed[0])),packed):
+                rec+=off.to_bytes(5,"little")+len(block).to_bytes(3,"little")+(8).to_bytes(3,"little")+b"\1"
+            toc.write_bytes(h+bytes(12)+(3).to_bytes(5,"big")+(10).to_bytes(5,"big")+rec+b"Zlib"+bytes(28))
+            toc.with_suffix(".ucas").write_bytes(b"".join(packed))
+            engines, tocs=detect(root)
+            self.assertIn("Unreal IoStore",engines); self.assertEqual(tocs,[(toc,2)])
+            result=[]
+            stats=scan_ue4(toc,lambda data,label: result.append(data),lambda _:None)
+            self.assertEqual(result,[b"defghijklm"]); self.assertEqual(stats["chunks"],1)
+            self.assertEqual(stats["decoded_blocks"],2)
+            toc.with_suffix(".ucas").write_bytes(packed[0])
+            with self.assertRaises(ValueError): scan_ue4(toc,lambda *_:None,lambda _:None)
+            with self.assertRaises(ValueError): inflate(packed[0],7,"Zlib")
+
 if __name__=="__main__": unittest.main()
+
