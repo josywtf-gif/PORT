@@ -1,0 +1,16 @@
+{
+  "nxnative/dm/gfx/tools/shader_split.py": [
+    {
+      "old": "    archive_paks = set()\n    ea_jobs, ea_archives = [], set()",
+      "replacement": "    archive_paks = set()\n    ea_jobs, ea_archives = [], set()\n    # Detect actual resource formats rather than guessing by the game name.\n    from port_engine import detect, scan_ue4\n    def port_scan_engine(root, label):\n        engines, tocs = detect(root)\n        print('PORT: detected resource engines: ' + (' / '.join(engines) or 'generic format readers'), flush=True)\n        found = {}; pairs = set()\n        for toc, version in tocs:\n            if version not in (1, 2, 3): continue # UE5 uses the existing library reader\n            rel = os.path.relpath(toc, root)\n            def visit(data, chunk):\n                items = []\n                where = '/' + label + rel + '#' + chunk\n                ue_inline_shaders(data, where, items)\n                pairs.update(var_pairs(items))\n                for w, st, ctl, code in items:\n                    k = skey(ctl, code)\n                    if k not in found: found[k] = (w, st, *spill(ctl, code, k))\n                    elif found[k][1] != st: red(f'IoStore shader {k} has conflicting stages')\n            scan_ue4(toc, visit, lambda s: print(s, flush=True))\n        print(f'PORT: found {len(found)} unique UE4 IoStore shaders', flush=True)\n        if found: results.append(('port-ue4-iostore', found, pairs, {}))"
+    },
+    {
+      "old": "        version_files = romfs_sources(romfs, tag + '/' if tag else '')",
+      "replacement": "        port_scan_engine(romfs, tag + '/' if tag else '')\n        version_files = romfs_sources(romfs, tag + '/' if tag else '')"
+    },
+    {
+      "old": "        aoc_files = romfs_sources(aoc, 'aoc/')",
+      "replacement": "        port_scan_engine(aoc, 'aoc/')\n        aoc_files = romfs_sources(aoc, 'aoc/')"
+    }
+  ]
+}
