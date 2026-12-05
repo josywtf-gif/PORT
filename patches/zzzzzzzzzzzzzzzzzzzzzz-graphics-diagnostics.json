@@ -40,5 +40,15 @@
       "old": "case OP_DRAW_IDX: { if (g_rc_skip) break;",
       "replacement": "case OP_DRAW_IDX: { if (g_rc_skip) { static uint64_t n; if (port_diag_sample(&n)) VKLOG(\"PORT draw_skip indexed_condition count=%llu present=%llu\", (unsigned long long)n, (unsigned long long)g_tex_frame); break; }"
     }
+  ],
+  "nxnative/dm/android/gfx_vk_exec_xfb.inc": [
+    {
+      "old": "if (!cs) { VKRED_ONCE(60, \"dispatch with no compute shader in the bundle: skipped\"); return; }",
+      "replacement": "if (!cs) { VKRED_ONCE(60, \"dispatch with no compute shader in the bundle: skipped\");\n        static uint64_t n; if (port_diag_sample(&n)) VKLOG(\"PORT dispatch_skip missing_compute count=%llu present=%llu\", (unsigned long long)n, (unsigned long long)g_tex_frame);\n        return; }"
+    },
+    {
+      "old": "    if (p == (void *)1) return;\n    vk_img_barrier_all(cb);\n    vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_COMPUTE, p);",
+      "replacement": "    if (!p || p == (void *)1) {\n        static uint64_t n; if (port_diag_sample(&n)) VKLOG(\"PORT dispatch_skip pipeline count=%llu present=%llu shader=%016llx\", (unsigned long long)n, (unsigned long long)g_tex_frame, (unsigned long long)cs->key);\n        return;\n    }\n    { static uint64_t n; if (port_diag_sample(&n)) VKLOG(\"PORT dispatch_ready count=%llu present=%llu shader=%016llx indirect=%d\", (unsigned long long)n, (unsigned long long)g_tex_frame, (unsigned long long)cs->key, !!d->ind); }\n    vk_img_barrier_all(cb);\n    vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_COMPUTE, p);"
+    }
   ]
 }
