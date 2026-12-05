@@ -6,11 +6,21 @@
     },
     {
       "old": "            so = build_host(tid, Path(t), jobs, emit)",
-      "replacement": "            shader_override = None\n            if romfs and profile_gfx(tid) != 'gl':\n                from porter.port_capture_repair import prepare\n                try:\n                    shader_override = prepare(data, romfs, tid, Path(t), jobs, emit)\n                    if mod:\n                        from porter.port_mod_shaders import audit\n                        effective_bundle = (shader_override or data) / 'shaders.dmsv'\n                        found = audit(mod, effective_bundle, tid, DM, jobs)\n                        emit(f'PORT: verified {found} shader keys in selected mods')\n                except (OSError, ValueError, subprocess.SubprocessError) as e:\n                    raise BuildError('PORT: автоматическое восстановление шейдеров: ' + str(e)) from e\n            so = build_host(tid, Path(t), jobs, emit)"
+      "replacement": "            shader_override = None\n            if romfs and profile_gfx(tid) != 'gl':\n                from porter.port_capture_repair import prepare\n                try:\n                    shader_override = prepare(data, romfs, tid, Path(t), jobs, emit, mod=mod)\n                    if mod:\n                        from porter.port_mod_shaders import audit\n                        effective_bundle = (shader_override or data) / 'shaders.dmsv'\n                        found = audit(mod, effective_bundle, tid, DM, jobs)\n                        emit(f'PORT: verified {found} shader keys in selected mods')\n                except (OSError, ValueError, subprocess.SubprocessError) as e:\n                    raise BuildError('PORT: автоматическое восстановление шейдеров: ' + str(e)) from e\n            so = build_host(tid, Path(t), jobs, emit)"
     },
     {
       "old": "total = port_full_apk.cache_zip(data, romfs, mod, cache, man['package'], driver, split=split,",
       "replacement": "total = port_full_apk.cache_zip(data, romfs, mod, cache, man['package'], driver, split=split, shader_override=shader_override,"
+    }
+  ],
+  "nxnative/dm/android/gfx_vk_shader.c": [
+    {
+      "old": "static void shader_set(const uint8_t k[8], const void *control, uint64_t data, uint32_t ncode) {",
+      "replacement": "static void shader_set(const uint8_t k[8], const void *control, uint64_t data, uint32_t ncode) {\n    if (getenv(\"PORT_STANDALONE\")) return; // final APK is not a shader discovery tool"
+    },
+    {
+      "old": "void vk_shader_missing(uint64_t key) {",
+      "replacement": "void vk_shader_missing(uint64_t key) {\n    if (getenv(\"PORT_STANDALONE\")) { VKLOG(\"[RED] PORT: shader %016llx absent from prepared APK bundle\", (unsigned long long)key); return; }"
     }
   ]
 }
