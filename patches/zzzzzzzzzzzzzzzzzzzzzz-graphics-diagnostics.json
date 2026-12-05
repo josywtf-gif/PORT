@@ -1,0 +1,44 @@
+{
+  "nxnative/dm/android/gfx_vk_exec.c": [
+    {
+      "old": "#include \"gfx_vk_exec_state.inc\"",
+      "replacement": "// Optional standalone compatibility mode, read once per process before replay.\nstatic int port_graphics_mode(void) {\n    static int mode = -1;\n    if (mode >= 0) return mode;\n    mode = 0;\n    const char *root = getenv(\"DM_ROOT\");\n    if (!getenv(\"PORT_STANDALONE\") || !root) return mode;\n    char path[1024];\n    int n = snprintf(path, sizeof path, \"%s/port-graphics-mode\", root);\n    if (n < 0 || (size_t)n >= sizeof path) return mode;\n    FILE *f = fopen(path, \"r\");\n    if (f) { int c = fgetc(f); fclose(f); if (c == '1' || c == '2' || c == '3') mode = c - '0'; }\n    return mode;\n}\nstatic int port_diag_sample(uint64_t *counter) {\n    if (!getenv(\"PORT_STANDALONE\")) return 0;\n    uint64_t n = ++*counter;\n    return n <= 8 || !(n & (n - 1));\n}\n#include \"gfx_vk_exec_state.inc\""
+    }
+  ],
+  "nxnative/dm/android/gfx_vk_exec_render_cond.inc": [
+    {
+      "old": "g_set_epoch++; x_read();",
+      "replacement": "g_set_epoch++; x_read();\n    // A/B isolation, not a global performance regression. Mode 1 disables asynchronous\n    // draw omission; mode 2 disables descriptor/pass state reuse; mode 3 combines both.\n    int pm = port_graphics_mode();\n    if (pm == 1 || pm == 3) { g_async_pipe = 0; g_sync_pipe_ns = 0; }\n    if (pm == 2 || pm == 3) {\n        g_x_nosetc = g_x_nosetmemo = g_x_nodrvc = g_x_nokeep = g_x_nobc = g_x_noshc = 1;\n        g_c2fast = 0; g_order_keep = 0; g_setsplit = 0;\n    }\n    { static int noted; if (!noted++ && getenv(\"PORT_STANDALONE\"))\n        VKLOG(\"PORT graphics mode %d: async %d, descriptor memo %d, keep passes %d\", pm, g_async_pipe, !g_x_nosetmemo, !g_x_nokeep); }"
+    }
+  ],
+  "nxnative/dm/android/gfx_vk_exec_draws.inc": [
+    {
+      "old": "if (!S.sh[0]) { g_vkst.skip_prog++; VKRED_ONCE(50, \"draw with a program whose shaders are not in the bundle: skipped\"); return 0; }",
+      "replacement": "if (!S.sh[0]) { g_vkst.skip_prog++; VKRED_ONCE(50, \"draw with a program whose shaders are not in the bundle: skipped\");\n        static uint64_t n; if (port_diag_sample(&n)) VKLOG(\"PORT draw_skip missing_vertex count=%llu present=%llu pass=%d\", (unsigned long long)n, (unsigned long long)g_tex_frame, g_sub_pass - 1);\n        return 0; }"
+    },
+    {
+      "old": "if (!begin_pass() || !pass_commit()) { g_vkst.skip_rt++; return 0; }\n    if (g_x_tracepass",
+      "replacement": "if (!begin_pass() || !pass_commit()) { g_vkst.skip_rt++;\n        static uint64_t n; if (port_diag_sample(&n)) VKLOG(\"PORT draw_skip render_target count=%llu present=%llu pass=%d\", (unsigned long long)n, (unsigned long long)g_tex_frame, g_sub_pass - 1);\n        return 0; }\n    if (g_x_tracepass"
+    },
+    {
+      "old": "if (!p) { g_vkst.skip_pipe++; return 0; }\n    texbind(&k);",
+      "replacement": "if (!p) { g_vkst.skip_pipe++;\n        static uint64_t n; if (port_diag_sample(&n)) VKLOG(\"PORT draw_skip pipeline count=%llu present=%llu vs=%016llx fs=%016llx gs=%016llx async=%d\", (unsigned long long)n, (unsigned long long)g_tex_frame, (unsigned long long)k.key[0], (unsigned long long)k.key[1], (unsigned long long)k.key[2], g_async_pipe);\n        return 0; }\n    { static uint64_t n; if (port_diag_sample(&n))\n        VKLOG(\"PORT draw_ready count=%llu present=%llu pass=%d target=%ux%u vs=%016llx fs=%016llx colors=%u depth=%u stencil=%u cull=%u discard=%u write0=%#x\",\n            (unsigned long long)n, (unsigned long long)g_tex_frame, g_sub_pass-1, S.pass_w, S.pass_h,\n            (unsigned long long)k.key[0], (unsigned long long)k.key[1], k.ncol, k.dt, k.st, k.cull, k.raster_discard, k.wmask[0]); }\n    texbind(&k);"
+    }
+  ],
+  "nxnative/dm/android/gfx_vk_exec_descriptors.inc": [
+    {
+      "old": "if (!ii->imageView) {\n        if (g_tracing)",
+      "replacement": "if (!ii->imageView) {\n        if (tid && g_var_now != 3) { static uint64_t n; if (port_diag_sample(&n))\n            VKLOG(\"PORT dummy_texture count=%llu present=%llu stage=%d shader=%016llx binding=%d texture_id=%d registered=%d storage=%d\", (unsigned long long)n, (unsigned long long)g_tex_frame, st, (unsigned long long)(S.sh[st] ? S.sh[st]->key : 0), b->binding, tid, t != NULL, storage); }\n        if (g_tracing)"
+    }
+  ],
+  "nxnative/dm/android/gfx_vk_exec_walker.inc": [
+    {
+      "old": "case OP_DRAW: { if (g_rc_skip) break;",
+      "replacement": "case OP_DRAW: { if (g_rc_skip) { static uint64_t n; if (port_diag_sample(&n)) VKLOG(\"PORT draw_skip condition count=%llu present=%llu\", (unsigned long long)n, (unsigned long long)g_tex_frame); break; }"
+    },
+    {
+      "old": "case OP_DRAW_IDX: { if (g_rc_skip) break;",
+      "replacement": "case OP_DRAW_IDX: { if (g_rc_skip) { static uint64_t n; if (port_diag_sample(&n)) VKLOG(\"PORT draw_skip indexed_condition count=%llu present=%llu\", (unsigned long long)n, (unsigned long long)g_tex_frame); break; }"
+    }
+  ]
+}
