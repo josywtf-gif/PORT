@@ -54,7 +54,8 @@ public class Bootstrap extends Activity {
     private File prepare() throws Exception {
         String[] meta=text(getAssets().open("port-meta.txt")).split("\n",-1);
         long total=Long.parseLong(meta[0]);
-        if(total<0 || total>LIMIT || !meta[1].matches("[0-9a-f]{64}")) throw new IOException("Invalid cache metadata");
+        int parts=meta.length>3&&!meta[3].isEmpty()?Integer.parseInt(meta[3]):0;
+        if(parts<0||parts>64||total<0 || total>(parts>0?16L*1024*1024*1024:LIMIT) || !meta[1].matches("[0-9a-f]{64}")) throw new IOException("Invalid cache metadata");
         File ext=getExternalFilesDir(null); if(ext==null) throw new IOException("Storage unavailable");
         File root=new File(ext,"port-payload"), stage=new File(ext,"port-payload.part"), backup=new File(ext,"port-payload.old");
         if(!root.exists() && backup.exists() && !backup.renameTo(root)) throw new IOException("Recovery failed");
@@ -67,7 +68,7 @@ public class Bootstrap extends Activity {
             byte[] buf=new byte[256*1024];
             MessageDigest digest=MessageDigest.getInstance("SHA-256");
             Set<String> seen=new HashSet<>();
-            try(InputStream asset=getAssets().open("port-cache.zip"); DigestInputStream hashed=new DigestInputStream(asset,digest); ZipInputStream z=new ZipInputStream(hashed)) {
+            try(InputStream asset=openCache(parts); DigestInputStream hashed=new DigestInputStream(asset,digest); ZipInputStream z=new ZipInputStream(hashed)) {
                 ZipEntry entry;
                 while((entry=z.getNextEntry())!=null) {
                     if(closed) throw new IOException("Cancelled");
@@ -122,6 +123,29 @@ public class Bootstrap extends Activity {
         Files.write(temp.toPath(),value.getBytes(StandardCharsets.UTF_8));
         Files.move(temp.toPath(),env.toPath(),StandardCopyOption.REPLACE_EXISTING);
         return root;
+    }
+    private InputStream openCache(int parts) throws IOException {
+        if(parts==0) return getAssets().open("port-cache.zip");
+        return new InputStream() {
+            int index=0;
+            InputStream current;
+            @Override public int read(byte[] b,int off,int len) throws IOException {
+                if(len==0) return 0;
+                for(;;) {
+                    if(current==null) {
+                        if(index>=parts) return -1;
+                        current=getAssets().open(String.format(Locale.ROOT,"port_cache_%04d.bin",index++));
+                    }
+                    int n=current.read(b,off,len);
+                    if(n>=0) return n;
+                    current.close(); current=null;
+                }
+            }
+            @Override public int read() throws IOException {
+                byte[] b=new byte[1]; return read(b,0,1)<0?-1:b[0]&255;
+            }
+            @Override public void close() throws IOException { if(current!=null) current.close(); current=null; index=parts; }
+        };
     }
     private static void erase(File f) throws IOException {
         if(!f.exists()) return;

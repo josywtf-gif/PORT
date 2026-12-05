@@ -36,8 +36,29 @@ with tempfile.TemporaryDirectory() as t:
         assert z.read("assets/port-cache.zip")==cache.read_bytes()
         assert z.read("classes.dex").startswith(b"dex\n")
         assert z.read("assets/port-meta.txt").splitlines()[1].decode()==hashlib.sha256(cache.read_bytes()).hexdigest()
+    splits=d/"complete.apks"
+    p.repack_splits(base,cache,splits,key,size,None,apksign,"test.port.game",1,"1.0",
+        root/"nxnative/dm/android/apk/mkapk.py",chunk_size=max(1,cache.stat().st_size//3))
+    with zipfile.ZipFile(splits) as archive:
+        assert archive.testzip() is None
+        members=archive.namelist()
+        assert members[0]=="base.apk" and len(members)>2
+        import io
+        with zipfile.ZipFile(io.BytesIO(archive.read("base.apk"))) as z:
+            meta=z.read("assets/port-meta.txt").splitlines()
+            assert int(meta[3])==len(members)-1
+        joined=b""
+        for name in members[1:]:
+            with zipfile.ZipFile(io.BytesIO(archive.read(name))) as z:
+                assert z.testzip() is None
+                joined+=z.read("assets/"+name.removesuffix(".apk")+".bin")
+        assert joined==cache.read_bytes()
     sdk=os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT")
     if sdk:
         subprocess.run([str(Path(sdk)/"build-tools/36.0.0/apksigner"),"verify","--verbose",str(out)],check=True)
         subprocess.run([str(Path(sdk)/"build-tools/36.0.0/zipalign"),"-c","-P","16","4",str(out)],check=True)
+        with zipfile.ZipFile(splits) as archive:
+            for name in archive.namelist():
+                dest=Path(archive.extract(name,d/"verify"))
+                subprocess.run([str(Path(sdk)/"build-tools/36.0.0/apksigner"),"verify","--verbose","--min-sdk-version","29",str(dest)],check=True)
 print("PORT full-APK synthetic tests passed")

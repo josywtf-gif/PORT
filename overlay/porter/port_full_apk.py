@@ -45,7 +45,7 @@ def tree(root, prefix="", allow_links=False):
                 raise ValueError("Unsafe payload name")
             yield prefix + rel, p
 
-def cache_zip(data, romfs, mod, out, package, driver=None, progress=lambda n: None):
+def cache_zip(data, romfs, mod, out, package, driver=None, progress=lambda n: None, split=False):
     data = Path(data)
     if not (data / "mods").is_dir():
         raise ValueError("Rewritten game modules are missing")
@@ -91,12 +91,12 @@ def cache_zip(data, romfs, mod, out, package, driver=None, progress=lambda n: No
     inline = {"env.txt": ("\n".join(rows) + "\n").encode(),
               "nx2a-data.json": json.dumps(man, ensure_ascii=False).encode()}
     total = sum(p.stat().st_size for _, p in items) + sum(map(len, inline.values()))
-    if total > LIMIT:
-        raise ValueError("Full APK exceeds the current 1800 MiB single-APK export limit")
+    if total > (16 * 1024**3 if split else LIMIT):
+        raise ValueError("Game data exceeds the selected package format limit")
     if len(items) > 100000:
         raise ValueError("Too many payload files")
     seen = set(inline)
-    with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=1, allowZip64=False) as z:
+    with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=1, allowZip64=split) as z:
         z.writestr("RomFS/", b"")
         done = 0
         last = -1
@@ -104,7 +104,7 @@ def cache_zip(data, romfs, mod, out, package, driver=None, progress=lambda n: No
             if name in seen:
                 raise ValueError("Duplicate payload path: " + name)
             seen.add(name)
-            with p.open("rb") as src, z.open(name, "w") as dst:
+            with p.open("rb") as src, z.open(name, "w", force_zip64=split and p.stat().st_size >= 2**31) as dst:
                 for block in iter(lambda: src.read(CHUNK), b""):
                     dst.write(block)
                     done += len(block)
@@ -141,10 +141,11 @@ def signing_block(digest, key, crt, apksign):
     size = len(pair)+24
     return struct.pack("<Q",size)+pair+struct.pack("<Q",size)+b"APK Sig Block 42"
 
-def repack(base, cache, out, keyfile, total, driver, apksign):
+def repack(base, cache, out, keyfile, total, driver, apksign, meta_override=None, extra=None):
     """Reuse the small APK's manifest and libraries; never read game assets into RAM."""
-    base, cache, out = map(Path,(base,cache,out))
-    meta = (f"{total}\n{digest_file(cache)}\n{Path(driver).name if driver else ''}\n").encode()
+    base, out = map(Path,(base,out))
+    cache = Path(cache) if cache else None
+    meta = meta_override if meta_override is not None else ((f"{total}\n{digest_file(cache)}\n{Path(driver).name if driver else ''}\n").encode() if cache else None)
     raw = json.loads(Path(keyfile).read_text())
     key = {a:int(v) for a,v in raw.items() if a!="cert"}
     crt = bytes.fromhex(raw["cert"])
@@ -176,10 +177,16 @@ def repack(base, cache, out, keyfile, total, driver, apksign):
                 seen.add(info.filename)
                 with src.open(info) as inp:
                     entry(info.filename,info.file_size,info.CRC,inp,16384 if info.filename.endswith(".so") else 4)
-            with open(cache,"rb") as inp:
-                entry("assets/port-cache.zip",cache.stat().st_size,crc_file(cache),inp)
-            import io
-            entry("assets/port-meta.txt",len(meta),zlib.crc32(meta),io.BytesIO(meta))
+            if cache:
+                with open(cache,"rb") as inp:
+                    entry("assets/port-cache.zip",cache.stat().st_size,crc_file(cache),inp)
+            if extra:
+                name, path = extra
+                with open(path,"rb") as inp:
+                    entry(name,path.stat().st_size,crc_file(path),inp)
+            if meta is not None:
+                import io
+                entry("assets/port-meta.txt",len(meta),zlib.crc32(meta),io.BytesIO(meta))
             start = f.tell()
             eocd = struct.pack("<IHHHHIIH",0x06054b50,0,0,count,count,len(cd),start,0)
             f.flush(); f.seek(0)
@@ -201,6 +208,49 @@ def repack(base, cache, out, keyfile, total, driver, apksign):
             if f.tell() >= LIMIT: raise ValueError("Final APK exceeds 1800 MiB")
             f.flush(); os.fsync(f.fileno())
         os.replace(part,out)
+    finally:
+        part.unlink(missing_ok=True)
+    return out.stat().st_size
+
+
+def repack_splits(base, cache, out, key, total, driver, apksign, package, code, version, mkapk, emit=print, chunk_size=512*1024**2):
+    """Package one signed base and same-signer asset-only splits in a standard APKS ZIP.
+    No unbounded RAM allocation; each split stores a segment of the complete cache ZIP.
+    """
+    import subprocess
+    import sys
+    cache, out = Path(cache), Path(out)
+    count = (cache.stat().st_size + chunk_size - 1) // chunk_size
+    if not 1 <= count <= 64: raise ValueError("Invalid cache split count")
+    meta = (f"{total}\n{digest_file(cache)}\n{Path(driver).name if driver else ''}\n{count}\n").encode()
+    part = out.with_name(out.name + ".part")
+    try:
+        with tempfile.TemporaryDirectory(prefix="port_splits_") as tmp:
+            tmp = Path(tmp)
+            base_out = tmp / "base.apk"
+            repack(base, None, base_out, key, total, driver, apksign, meta_override=meta)
+            with zipfile.ZipFile(part, "w", compression=zipfile.ZIP_STORED, allowZip64=True) as archive, cache.open("rb") as src:
+                archive.write(base_out, "base.apk")
+                for i in range(count):
+                    name = f"port_cache_{i:04d}"
+                    raw = tmp / "segment"
+                    with raw.open("wb") as w:
+                        remaining = chunk_size
+                        while remaining:
+                            block = src.read(min(CHUNK, remaining))
+                            if not block: break
+                            w.write(block); remaining -= len(block)
+                    stub, signed = tmp / "stub.apk", tmp / "split.apk"
+                    subprocess.run([sys.executable, str(mkapk), str(raw), str(stub), str(key),
+                        "--package", package, "--version-code", str(code), "--version-name", version,
+                        "--port-split", name], check=True, stdout=subprocess.DEVNULL)
+                    repack(stub, None, signed, key, 0, None, apksign, extra=(f"assets/{name}.bin", raw))
+                    archive.write(signed, name + ".apk")
+                    for p in (raw, stub, signed): p.unlink()
+                    emit(f"PORT_PROGRESS {75 + (i+1)*23//count} Подписано частей: {i+1}/{count}")
+            with zipfile.ZipFile(part) as check:
+                if len(check.infolist()) != count + 1: raise ValueError("Incomplete APKS")
+        os.replace(part, out)
     finally:
         part.unlink(missing_ok=True)
     return out.stat().st_size

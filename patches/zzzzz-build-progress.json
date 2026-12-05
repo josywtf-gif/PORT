@@ -2,17 +2,17 @@
   "android/app/src/main/java/com/nx/android/domain/GameApkExportService.kt": [
     {
       "old": "    val romfsAt: String,   // 散装游戏文件在哪：构建工作区；空 = 包自带 RomFS/",
-      "replacement": "    val romfsAt: String,   // RomFS location\n    val outputDir: String = \"\","
+      "replacement": "    val romfsAt: String,   // RomFS location\n    val outputDir: String = \"\",\n    val splitApks: Boolean = false,"
     }
   ],
   "android/app/src/main/java/com/nx/android/ExportService.kt": [
     {
       "old": ".putExtra(PACK, game.pack.absolutePath).putExtra(ROMFS, game.romfsAt)",
-      "replacement": ".putExtra(PACK, game.pack.absolutePath).putExtra(ROMFS, game.romfsAt)\n                .putExtra(\"portOutputDir\", game.outputDir)"
+      "replacement": ".putExtra(PACK, game.pack.absolutePath).putExtra(ROMFS, game.romfsAt)\n                .putExtra(\"portOutputDir\", game.outputDir).putExtra(\"portSplitApks\", game.splitApks)"
     },
     {
       "old": "            intent.getStringExtra(ROMFS) ?: \"\",",
-      "replacement": "            intent.getStringExtra(ROMFS) ?: \"\",\n            intent.getStringExtra(\"portOutputDir\") ?: \"\","
+      "replacement": "            intent.getStringExtra(ROMFS) ?: \"\",\n            intent.getStringExtra(\"portOutputDir\") ?: \"\",\n            intent.getBooleanExtra(\"portSplitApks\", false),"
     },
     {
       "old": "                    done(exportService.export(game, meta, { p -> onProgress(p) }, { }))",
@@ -32,11 +32,11 @@
   "android/app/src/main/java/com/nx/android/feature/gamedetail/GameDetailScreen.kt": [
     {
       "old": "    var apkEmail by remember { mutableStateOf(\"\") }",
-      "replacement": "    var apkEmail by remember { mutableStateOf(\"\") }\n    var apkOutputDir by remember(e.titleId) { mutableStateOf(e.source?.let { if (it.isDirectory) it else it.parentFile }?.absolutePath.orEmpty()) }"
+      "replacement": "    var apkEmail by remember { mutableStateOf(\"\") }\n    var apkOutputDir by remember(e.titleId) { mutableStateOf(e.source?.let { if (it.isDirectory) it else it.parentFile }?.absolutePath.orEmpty()) }\n    var apkSplit by remember(e.titleId) { mutableStateOf(false) }"
     },
     {
       "old": "return GameRef(e.titleId, e.label, pack.pack, pack.romfsAt)",
-      "replacement": "return GameRef(e.titleId, e.label, pack.pack, pack.romfsAt, apkOutputDir)"
+      "replacement": "return GameRef(e.titleId, e.label, pack.pack, pack.romfsAt, apkOutputDir, apkSplit)"
     },
     {
       "old": "        if (meta.packageName.isBlank()) return",
@@ -48,7 +48,7 @@
     },
     {
       "old": "                OutlinedTextField(apkPackage, { apkPackage = it.trim() }, Modifier.fillMaxWidth(), singleLine = true,",
-      "replacement": "                Text(\"Папка: ${apkOutputDir.ifBlank { \"не выбрана\" }}\", style = MaterialTheme.typography.bodySmall)\n                TextButton(onClick = { onRequest(PickerRequest(PickerMode.DIR, emptySet(), File(apkOutputDir.ifBlank { \"/storage\" }), \"Папка сохранения APK\", onPicked = { apkOutputDir = it.absolutePath })) }) { Text(\"Изменить папку\") }\n                OutlinedTextField(apkPackage, { apkPackage = it.trim() }, Modifier.fillMaxWidth(), singleLine = true,"
+      "replacement": "                Text(\"Папка: ${apkOutputDir.ifBlank { \"не выбрана\" }}\", style = MaterialTheme.typography.bodySmall)\n                TextButton(onClick = { onRequest(PickerRequest(PickerMode.DIR, emptySet(), File(apkOutputDir.ifBlank { \"/storage\" }), \"Папка сохранения APK\", onPicked = { apkOutputDir = it.absolutePath })) }) { Text(\"Изменить папку\") }\n                Row(verticalAlignment = Alignment.CenterVertically) {\n                    androidx.compose.material3.Checkbox(checked = apkSplit, onCheckedChange = { apkSplit = it })\n                    Text(\"APKS — разделённый пакет с полным кэшем\")\n                }\n                OutlinedTextField(apkPackage, { apkPackage = it.trim() }, Modifier.fillMaxWidth(), singleLine = true,"
     },
     {
       "old": "if (p != null && p.stage != GameApkExport.Stage.BUILD) {",
@@ -84,7 +84,7 @@
     },
     {
       "old": "                    emit('PORT: packing game resources and selected mod')\n                    total = port_full_apk.cache_zip(data, romfs, mod, cache, man['package'], driver)\n                    emit('PORT: streaming APK and signing')\n                    size = port_full_apk.repack(base, cache, out, key, total, driver, apksign)",
-      "replacement": "                    emit('PORT_PROGRESS 40 Упаковка игровых ресурсов')\n                    total = port_full_apk.cache_zip(data, romfs, mod, cache, man['package'], driver,\n                        progress=lambda n: emit(f'PORT_PROGRESS {40 + n * 35 // 100} Упаковка кэша: {n}%'))\n                    emit('PORT_PROGRESS 75 Запись и подпись APK')\n                    size = port_full_apk.repack(base, cache, out, key, total, driver, apksign)\n                    emit('PORT_PROGRESS 99 Проверка результата')"
+      "replacement": "                    emit('PORT_PROGRESS 40 Упаковка игровых ресурсов')\n                    split = out.suffix.lower() == '.apks'\n                    total = port_full_apk.cache_zip(data, romfs, mod, cache, man['package'], driver, split=split,\n                        progress=lambda n: emit(f'PORT_PROGRESS {40 + n * 35 // 100} Упаковка кэша: {n}%'))\n                    emit('PORT_PROGRESS 75 Запись и подпись APK')\n                    if split:\n                        size = port_full_apk.repack_splits(base, cache, out, key, total, driver, apksign,\n                            man['package'], version_code(str(man.get('version') or '1.0'), vercode_offset),\n                            version_name or str(man.get('version') or man.get('display') or '1.0'),\n                            DM / 'android/apk/mkapk.py', emit)\n                    else:\n                        size = port_full_apk.repack(base, cache, out, key, total, driver, apksign)\n                    emit('PORT_PROGRESS 99 Проверка результата')"
     }
   ]
 }

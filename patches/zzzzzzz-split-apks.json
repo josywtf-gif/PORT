@@ -1,0 +1,12 @@
+{
+  "nxnative/dm/android/apk/mkapk.py": [
+    {
+      "old": "_p.add_argument('--release', action='store_true', help='not debuggable')",
+      "replacement": "_p.add_argument('--port-split', default='', help='asset-only split name')\n_p.add_argument('--release', action='store_true', help='not debuggable')"
+    },
+    {
+      "old": "    entries = [('AndroidManifest.xml', axml(MANIFEST), 4), (f'lib/arm64-v8a/lib{LIB}.so', open(so, 'rb').read(), 16384)]",
+      "replacement": "    if ARGS.port_split:\n        manifest = ('manifest', [(False, 'package', PKG), (False, 'split', ARGS.port_split),\n            (True, 'versionCode', ARGS.version_code), (True, 'versionName', ARGS.version_name)], [\n            ('application', [(True, 'hasCode', False)], [])])\n        z, cd, eocd = build_zip([('AndroidManifest.xml', axml(manifest), 4)])\n        with open(out, 'wb') as f: f.write(sign_v2(z, cd, eocd, k, crt))\n        return\n    entries = [('AndroidManifest.xml', axml(MANIFEST), 4), (f'lib/arm64-v8a/lib{LIB}.so', open(so, 'rb').read(), 16384)]"
+    }
+  ]
+}
