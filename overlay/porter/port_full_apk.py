@@ -14,7 +14,8 @@ CHUNK = 1024 * 1024
 ROOT_TOKEN = "@PORT_ROOT@"
 SKIP = {"saves", "save", "temp", "log.txt", "log.prev.txt", "host", "drivers",
         "env.txt", "nx2a-data.json", "RomFS", "vk_compute_skip.txt",
-        "vk_compute_pipes.bin", "vk_pipeline_cache.bin", "vk_pipelines.bin", "captured_shaders", "port-background.jpg", "port-background.png"}
+        "vk_compute_pipes.bin", "vk_pipeline_cache.bin", "vk_pipelines.bin", "captured_shaders", "port-background.jpg", "port-background.png",
+        "port-readiness.json", "port-graphics-mode", "port-graphics-mode.part", "port-warm-target", "port-warm-request", "port-warm-status", "port-warm-done"}
 
 def tree(root, prefix="", allow_links=False):
     root = Path(root)
@@ -45,6 +46,99 @@ def tree(root, prefix="", allow_links=False):
             if "\\" in rel or any(x in (".", "..", "") for x in rel.split("/")):
                 raise ValueError("Unsafe payload name")
             yield prefix + rel, p
+
+def readiness(items, package):
+    """Inspect the exact effective inputs to export, not an earlier library scan.
+    This is a package preflight, not a certificate of rendering or gameplay.
+    Never decode proprietary assets or apply guessed engine-specific conversions.
+    """
+    sources = {}
+    for name, path in items:
+        if name in sources:
+            raise ValueError("Duplicate payload path: " + name)
+        sources[name] = Path(path)
+    resources = {}
+    for name, path in sources.items():
+        if name.startswith("RomFS/"):
+            resources[name[len("RomFS/"):]] = path
+    for name, path in sources.items():
+        if name.startswith("port-mod/"):
+            resources[name[len("port-mod/"):]] = path
+    engines = set()
+    warnings = []
+    containers = []
+    totals = {}
+    for name, path in sorted(resources.items()):
+        ext = path.suffix.lower()
+        totals[ext] = totals.get(ext, 0) + 1
+        if ext in (".utoc", ".ucas") or Path(name).name.lower() == "ue4commandline.txt":
+            engines.add("Unreal / IoStore indicators")
+        if ext == ".bank" and "/fmod/" in ("/" + name.lower()):
+            engines.add("FMOD indicator")
+        if Path(name).name.lower() in ("global-metadata.dat", "libil2cpp.so"):
+            engines.add("Unity IL2CPP indicator")
+        if ext not in (".utoc", ".ucas", ".pak", ".bank"):
+            continue
+        size = path.stat().st_size
+        with path.open("rb") as f:
+            head = f.read(32)
+        row = {"path": name, "bytes": size, "header_sha256": hashlib.sha256(head).hexdigest()}
+        if ext == ".utoc":
+            # FIoStoreTocHeader magic (16 bytes), not a full container parser.
+            row["iostore_magic"] = head.startswith(b"-==--==--==--==-")
+            row["ucas_present"] = name[:-5] + ".ucas" in resources
+            if not row["iostore_magic"]:
+                warnings.append("Unrecognized IoStore header: " + name)
+            if not row["ucas_present"]:
+                warnings.append("No matching UCAS: " + name)
+        if ext == ".bank":
+            row["riff_header"] = head.startswith(b"RIFF")
+        if not size:
+            warnings.append("Empty resource: " + name)
+        if len(containers) < 2048:
+            containers.append(row)
+    modules = []
+    for name, path in sources.items():
+        if name.startswith("mods/"):
+            size = path.stat().st_size
+            if not size:
+                raise ValueError("Empty rewritten module: " + name)
+            modules.append({"name": name, "bytes": size})
+    if not modules:
+        raise ValueError("Missing rewritten modules")
+    bundle = sources.get("shaders.dmsv")
+    report = sources.get("shaders.dmsv.report.json")
+    if bool(bundle) != bool(report):
+        raise ValueError("Shader bundle/report pair missing; rebuild game")
+    shaders = {"present": bool(bundle)}
+    if bundle:
+        if report.stat().st_size > 32*1024**2:
+            raise ValueError("Oversized shader report")
+        shaders["records"] = validate_shader_bundle(bundle)
+        validate_shader_inventory(bundle, report)
+        shaders["inventory_verified"] = True
+    # Conflict tables are evidence, not proof of wrong translation; do not silently discard them.
+    conflicts = []
+    for name, path in sources.items():
+        if name.startswith("profile/") and name.endswith("shader_map.tsv.conflicts.tsv"):
+            if path.stat().st_size > 2*1024**2:
+                warnings.append("Oversized shader conflict table: " + name)
+                continue
+            with path.open("r", encoding="utf-8", errors="replace") as f:
+                rows = sum(bool(line.strip()) and not line.startswith("#") for line in f)
+            conflicts.append({"path": name, "nonempty_lines": rows})
+            if rows:
+                warnings.append("Shader map conflict table requires review: " + name)
+    return {"schema": 1, "package": package, "engine_indicators": sorted(engines),
+            "resource_counts": totals, "resource_containers": containers,
+            "modules": modules, "shader_bundle": shaders, "shader_conflicts": conflicts,
+            "warnings": warnings[:2048], "warning_count": len(warnings),
+            "resource_adaptation": "original files preserved",
+            "checks": {"resource_inventory": "checked", "rewritten_modules": "nonempty",
+                       "shader_inventory": "checked" if bundle else "not_applicable",
+                       "android_package": "pending", "rendering": "not_tested",
+                       "audio": "not_tested", "input": "not_tested", "saves": "not_tested",
+                       "performance": "not_tested"}}
 
 def cache_zip(data, romfs, mod, out, package, driver=None, progress=lambda n: None, split=False, shader_override=None):
     data = Path(data)
@@ -92,8 +186,10 @@ def cache_zip(data, romfs, mod, out, package, driver=None, progress=lambda n: No
     man["package"] = package
     for key in ("romfs_at", "host", "exe", "runtime", "built_from"):
         man.pop(key, None)
+    audit = readiness(items, package)
     inline = {"env.txt": ("\n".join(rows) + "\n").encode(),
-              "nx2a-data.json": json.dumps(man, ensure_ascii=False).encode()}
+              "nx2a-data.json": json.dumps(man, ensure_ascii=False).encode(),
+              "port-readiness.json": json.dumps(audit, ensure_ascii=False, sort_keys=True).encode()}
     total = sum(p.stat().st_size for _, p in items) + sum(map(len, inline.values()))
     if total > (16 * 1024**3 if split else LIMIT):
         raise ValueError("Game data exceeds the selected package format limit")
@@ -129,7 +225,7 @@ def verify_payload(path, total, package):
         names = {i.filename for i in infos}
         if len(names) != len(infos) or sum(i.file_size for i in infos) != total:
             raise ValueError("Payload size or unique entry count mismatch")
-        if not {"RomFS/", "env.txt", "nx2a-data.json"} <= names or not any(n.startswith("mods/") and not n.endswith("/") for n in names):
+        if not {"RomFS/", "env.txt", "nx2a-data.json", "port-readiness.json"} <= names or not any(n.startswith("mods/") and not n.endswith("/") for n in names):
             raise ValueError("Incomplete standalone payload")
         for i in infos:
             if i.filename.startswith("/") or "\\" in i.filename or any(p in ("", ".", "..") for p in i.filename.rstrip("/").split("/")):
@@ -138,6 +234,13 @@ def verify_payload(path, total, package):
             raise ValueError("Oversized payload metadata")
         if json.loads(z.read("nx2a-data.json")).get("package") != package:
             raise ValueError("Payload package identity mismatch")
+        if z.getinfo("port-readiness.json").file_size > 8*1024**2:
+            raise ValueError("Oversized readiness report")
+        audit = json.loads(z.read("port-readiness.json"))
+        if audit.get("schema") != 1 or audit.get("package") != package:
+            raise ValueError("Readiness report package identity mismatch")
+        if audit.get("checks", {}).get("rendering") != "not_tested":
+            raise ValueError("Unexpected rendering certification in offline report")
         env = z.read("env.txt").decode("utf-8").splitlines()
         if "PORT_STANDALONE=1" not in env or "DM_MENU_BUTTON=0" not in env:
             raise ValueError("Standalone runtime options missing")
