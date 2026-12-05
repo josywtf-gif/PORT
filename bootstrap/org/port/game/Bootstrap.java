@@ -37,10 +37,20 @@ public class Bootstrap extends Activity {
                 } catch(IOException ignored) {}
                 if(image!=null) break;
             }
-            if(image!=null) art.setImageBitmap(image);
-            else art.setImageDrawable(getPackageManager().getApplicationIcon(getApplicationInfo()));
-            if(android.os.Build.VERSION.SDK_INT>=31) art.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(28,28,android.graphics.Shader.TileMode.CLAMP));
-            else art.setAlpha(0.35f);
+            if(image==null) {
+                android.graphics.drawable.Drawable icon=getPackageManager().getApplicationIcon(getApplicationInfo());
+                image=android.graphics.Bitmap.createBitmap(256,256,android.graphics.Bitmap.Config.ARGB_8888);
+                icon.setBounds(0,0,256,256); icon.draw(new android.graphics.Canvas(image));
+            }
+            if(android.os.Build.VERSION.SDK_INT>=31) {
+                art.setImageBitmap(image);
+                art.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(28,28,android.graphics.Shader.TileMode.CLAMP));
+            } else {
+                // Older Android: a tiny filtered backdrop, scaled back up, avoids a full-size blur allocation.
+                int w=Math.max(1,Math.round(48f*image.getWidth()/Math.max(image.getWidth(),image.getHeight())));
+                int height=Math.max(1,Math.round(48f*image.getHeight()/Math.max(image.getWidth(),image.getHeight())));
+                art.setImageBitmap(android.graphics.Bitmap.createScaledBitmap(android.graphics.Bitmap.createScaledBitmap(image,w,height,true),w*8,height*8,true));
+            }
             page.addView(art,new android.widget.FrameLayout.LayoutParams(-1,-1));
         } catch(Exception ignored) {}
         android.view.View shade=new android.view.View(this);
