@@ -12,5 +12,11 @@
       "old": "        if (p != (void *)1) compute_record(cs->key);   // the game used this compute shader: the warm-up may build it ahead next time",
       "replacement": "        if (p != (void *)1) {\n            static unsigned logged; if (logged++ < 24) VKLOG(\"compute dispatch pipeline ready: shader %016llx\", (unsigned long long)cs->key);\n            compute_record(cs->key);   // the game used this compute shader: the warm-up may build it ahead next time\n        }"
     }
+  ],
+  "nxnative/dm/android/front_android.c": [
+    {
+      "old": "    { const char *e = getenv(\"DM_MENU_BUTTON\"); if (e && *e && !atoi(e)) { atomic_store(&g_menu_btn, 0); LOG(\"[overlay] DM_MENU_BUTTON=0: no menu button (Back opens the menu)\"); } }",
+      "replacement": "    { const char *e = getenv(\"DM_MENU_BUTTON\"); if (getenv(\"PORT_STANDALONE\") || (e && *e && !atoi(e))) { atomic_store(&g_menu_btn, 0); LOG(\"[overlay] Menu button hidden: system Back opens/closes the menu\"); } }"
+    }
   ]
 }

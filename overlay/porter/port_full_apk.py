@@ -60,7 +60,7 @@ def cache_zip(data, romfs, mod, out, package, driver=None, progress=lambda n: No
         if "=" not in line or line.lstrip().startswith("#"):
             continue
         key, value = line.split("=", 1)
-        if key in {"DM_ROMFS", "DM_VK_DRIVER", "DM_ROOT", "DM_SAVE", "DM_TEMP", "DM_VK_SHADERS", "DM_ROMFS_OVERLAY"}:
+        if key in {"DM_ROMFS", "DM_VK_DRIVER", "DM_ROOT", "DM_SAVE", "DM_TEMP", "DM_VK_SHADERS", "DM_ROMFS_OVERLAY", "DM_MENU_BUTTON", "PORT_STANDALONE"}:
             if key == "DM_ROMFS_OVERLAY" and not mod:
                 raise ValueError("Existing external RomFS overlay is not embedded; select it for export")
             continue
@@ -84,7 +84,7 @@ def cache_zip(data, romfs, mod, out, package, driver=None, progress=lambda n: No
         rows.append("DM_VK_DRIVER=" + Path(driver).name)
     if mod:
         rows.append("DM_ROMFS_OVERLAY=" + ROOT_TOKEN + "/port-mod")
-    rows.append("PORT_STANDALONE=1")
+    rows.extend(("DM_MENU_BUTTON=0", "PORT_STANDALONE=1"))
     man = json.loads((data / "nx2a-data.json").read_text(encoding="utf-8"))
     man["package"] = package
     for key in ("romfs_at", "host", "exe", "runtime", "built_from"):

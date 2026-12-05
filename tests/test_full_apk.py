@@ -13,7 +13,7 @@ with tempfile.TemporaryDirectory() as t:
     (data/"mods").mkdir(parents=True); romfs.mkdir(); mod.mkdir()
     (data/"mods/main.bin").write_bytes(b"synthetic module")
     (romfs/"file.bin").write_bytes(b"asset"*1000); (mod/"file.bin").write_bytes(b"mod")
-    (data/"env.txt").write_text("DM_ROMFS=/old/device\nDM_LANG=en-US\n")
+    (data/"env.txt").write_text("DM_ROMFS=/old/device\nDM_LANG=en-US\nDM_MENU_BUTTON=1\n")
     (data/"nx2a-data.json").write_text(json.dumps({"title_id":"0100000000010000","package":"test.game","name":"Synthetic"}))
     (data/"saves").mkdir(); (data/"saves/private").write_text("not shipped")
     for name in ("vk_compute_skip.txt","vk_compute_pipes.bin","vk_pipeline_cache.bin","vk_pipelines.bin"):
@@ -33,6 +33,8 @@ with tempfile.TemporaryDirectory() as t:
         assert z.read("port-mod/file.bin")==b"mod"
         assert b"@PORT_ROOT@/port-mod" in z.read("env.txt")
         assert b"/old/device" not in z.read("env.txt")
+        assert b"DM_MENU_BUTTON=0\n" in z.read("env.txt")
+        assert b"DM_MENU_BUTTON=1" not in z.read("env.txt")
         assert "saves/private" not in z.namelist()
         assert not any(name in z.namelist() for name in ("vk_compute_skip.txt","vk_compute_pipes.bin","vk_pipeline_cache.bin","vk_pipelines.bin"))
         assert sum(i.file_size for i in z.infolist())==size
