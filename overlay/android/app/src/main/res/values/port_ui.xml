@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="port_library">Library</string>
+    <string name="port_compile">Compile</string>
+    <string name="port_game_count">Games: %1$d</string>
+    <string name="port_search">Search games</string>
+    <string name="port_add_game">Add game</string>
+    <string name="port_empty">Your library is empty</string>
+    <string name="port_no_results">No matching games</string>
+    <string name="port_ready">Ready to play</string>
+    <string name="port_building">Compiling</string>
+    <string name="port_not_built">Not compiled</string>
+    <string name="port_progress">Progress</string>
+    <string name="port_details">Details</string>
+</resources>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="port_library">Библиотека</string>
+    <string name="port_compile">Компиляция</string>
+    <string name="port_game_count">Игр: %1$d</string>
+    <string name="port_search">Поиск игр</string>
+    <string name="port_add_game">Добавить игру</string>
+    <string name="port_empty">Библиотека пока пуста</string>
+    <string name="port_no_results">Игры не найдены</string>
+    <string name="port_ready">Готова к запуску</string>
+    <string name="port_building">Компилируется</string>
+    <string name="port_not_built">Не скомпилирована</string>
+    <string name="port_progress">Прогресс</string>
+    <string name="port_details">Настройки</string>
+</resources>
