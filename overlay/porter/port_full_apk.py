@@ -118,8 +118,56 @@ def cache_zip(data, romfs, mod, out, package, driver=None, progress=lambda n: No
                         progress(percent)
         for name, value in inline.items():
             z.writestr(name, value)
+    verify_payload(out, total, package)
     progress(100)
     return total
+
+def verify_payload(path, total, package):
+    """Check the closed ZIP against the expected manifest before it is signed."""
+    with zipfile.ZipFile(path) as z:
+        infos = z.infolist()
+        names = {i.filename for i in infos}
+        if len(names) != len(infos) or sum(i.file_size for i in infos) != total:
+            raise ValueError("Payload size or unique entry count mismatch")
+        if not {"RomFS/", "env.txt", "nx2a-data.json"} <= names or not any(n.startswith("mods/") and not n.endswith("/") for n in names):
+            raise ValueError("Incomplete standalone payload")
+        for i in infos:
+            if i.filename.startswith("/") or "\\" in i.filename or any(p in ("", ".", "..") for p in i.filename.rstrip("/").split("/")):
+                raise ValueError("Unsafe payload entry")
+        if any(z.getinfo(n).file_size > 1024*1024 for n in ("env.txt","nx2a-data.json")):
+            raise ValueError("Oversized payload metadata")
+        if json.loads(z.read("nx2a-data.json")).get("package") != package:
+            raise ValueError("Payload package identity mismatch")
+        env = z.read("env.txt").decode("utf-8").splitlines()
+        if "PORT_STANDALONE=1" not in env or "DM_MENU_BUTTON=0" not in env:
+            raise ValueError("Standalone runtime options missing")
+        if ("shaders.dmsv" in names) != ("shaders.dmsv.report.json" in names):
+            raise ValueError("Shader inventory missing from payload")
+        if "shaders.dmsv" in names:
+            if z.getinfo("shaders.dmsv.report.json").file_size > 32*1024**2:
+                raise ValueError("Oversized shader report")
+            report = json.loads(z.read("shaders.dmsv.report.json"))
+            if report.get("failed") or not report.get("expected"):
+                raise ValueError("Incomplete shader inventory")
+    return True
+
+def verify_apk_index(path, expected, base=False):
+    """Check the output central directory and local data ranges before publishing."""
+    with zipfile.ZipFile(path) as z:
+        infos=z.infolist(); names={i.filename for i in infos}
+        if len(names)!=len(infos) or names!=set(expected):
+            raise ValueError("APK entry inventory mismatch")
+        if "AndroidManifest.xml" not in names:
+            raise ValueError("APK has no manifest")
+        if base:
+            if "classes.dex" not in names or not any(n.startswith("lib/arm64-v8a/") and n.endswith(".so") for n in names):
+                raise ValueError("Standalone APK runtime incomplete")
+            with z.open("classes.dex") as d:
+                if d.read(4)!=b"dex\n": raise ValueError("Invalid bootstrap DEX")
+        for i in infos:
+            if i.header_offset<0 or i.header_offset>=z.start_dir:
+                raise ValueError("APK local header outside file")
+    return True
 
 def digest_file(path):
     h = hashlib.sha256()
@@ -182,14 +230,18 @@ def repack(base, cache, out, keyfile, total, driver, apksign, meta_override=None
                 with src.open(info) as inp:
                     entry(info.filename,info.file_size,info.CRC,inp,16384 if info.filename.endswith(".so") else 4)
             if cache:
+                seen.add("assets/port-cache.zip")
                 with open(cache,"rb") as inp:
                     entry("assets/port-cache.zip",cache.stat().st_size,crc_file(cache),inp)
             if extra:
                 name, path = extra
+                if name in seen: raise ValueError("Duplicate extra APK entry")
+                seen.add(name)
                 with open(path,"rb") as inp:
                     entry(name,path.stat().st_size,crc_file(path),inp)
             if meta is not None:
                 import io
+                seen.add("assets/port-meta.txt")
                 entry("assets/port-meta.txt",len(meta),zlib.crc32(meta),io.BytesIO(meta))
             start = f.tell()
             eocd = struct.pack("<IHHHHIIH",0x06054b50,0,0,count,count,len(cd),start,0)
@@ -211,6 +263,7 @@ def repack(base, cache, out, keyfile, total, driver, apksign, meta_override=None
             f.write(eocd[:16]+struct.pack("<I",start+len(block))+eocd[20:])
             if f.tell() >= LIMIT: raise ValueError("Final APK exceeds 1800 MiB")
             f.flush(); os.fsync(f.fileno())
+        verify_apk_index(part, seen, base=meta is not None)
         os.replace(part,out)
     finally:
         part.unlink(missing_ok=True)

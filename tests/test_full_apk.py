@@ -27,6 +27,11 @@ with tempfile.TemporaryDirectory() as t:
     else: raise AssertionError("Invalid shader bundle accepted")
     cache=d/"cache.zip"
     size=p.cache_zip(data,romfs,mod,cache,"test.port.game")
+    assert p.verify_payload(cache,size,"test.port.game")
+    for bad_size,bad_pkg in ((size+1,"test.port.game"),(size,"other.game")):
+        try: p.verify_payload(cache,bad_size,bad_pkg)
+        except ValueError: pass
+        else: raise AssertionError("Mismatched payload accepted")
     with zipfile.ZipFile(cache) as z:
         assert z.testzip() is None
         assert z.read("RomFS/file.bin")==b"asset"*1000
