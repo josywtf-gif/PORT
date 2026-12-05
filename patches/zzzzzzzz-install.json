@@ -1,0 +1,20 @@
+{
+  "android/app/src/main/java/com/nx/android/feature/gamedetail/GameDetailScreen.kt": [
+    {
+      "old": "onDismissRequest = { if (!exportState.running) exportState.clear() },",
+      "replacement": "onDismissRequest = { if (!exportState.running && !apkInstalling) exportState.clear() },"
+    }
+  ],
+  "android/app/src/main/AndroidManifest.xml": [
+    {
+      "old": "    </application>\n</manifest>",
+      "replacement": "        <receiver android:name=\"com.nx.android.feature.gamedetail.PortInstallReceiver\" android:exported=\"false\" />\n    </application>\n</manifest>"
+    }
+  ],
+  "android/app/src/main/java/com/nx/android/feature/updates/UpdateUi.kt": [
+    {
+      "old": "        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {\n            Column(Modifier.weight(1f)) {\n                Text(stringResource(R.string.update_check), style = MaterialTheme.typography.bodyMedium)\n                Hint(stringResource(R.string.update_check_hint))\n            }\n            QuietButton(\n                stringResource(if (checking) R.string.update_checking else R.string.update_check),\n                { viewModel.checkNow() },\n                enabled = !checking,\n            )\n        }",
+      "replacement": "        androidx.compose.material3.Button(\n            onClick = { viewModel.checkNow() },\n            enabled = !checking,\n            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),\n            colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = NxPalette.Brand),\n        ) { Text(stringResource(if (checking) R.string.update_checking else R.string.update_check)) }"
+    }
+  ]
+}

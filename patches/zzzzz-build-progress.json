@@ -32,7 +32,7 @@
   "android/app/src/main/java/com/nx/android/feature/gamedetail/GameDetailScreen.kt": [
     {
       "old": "    var apkEmail by remember { mutableStateOf(\"\") }",
-      "replacement": "    var apkEmail by remember { mutableStateOf(\"\") }\n    var apkOutputDir by remember(e.titleId) { mutableStateOf(e.source?.let { if (it.isDirectory) it else it.parentFile }?.absolutePath.orEmpty()) }\n    var apkSplit by remember(e.titleId) { mutableStateOf(false) }"
+      "replacement": "    var apkEmail by remember { mutableStateOf(\"\") }\n    var apkOutputDir by remember(e.titleId) { mutableStateOf(e.source?.let { if (it.isDirectory) it else it.parentFile }?.absolutePath.orEmpty()) }\n    var apkSplit by remember(e.titleId) { mutableStateOf(false) }\n    var apkInstalling by remember { mutableStateOf(false) }"
     },
     {
       "old": "return GameRef(e.titleId, e.label, pack.pack, pack.romfsAt)",
