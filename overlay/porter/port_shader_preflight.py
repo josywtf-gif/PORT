@@ -62,18 +62,31 @@ def capture(host, patched, romfs, aoc, table, dest, work, log, base_env, known=N
         if require_present and (frames == 0 or detail):
             raise ValueError("Isolated startup probe did not complete successfully: " + (detail or "no presentation observed"))
         count = 0
-        for f in sorted(incoming.glob("*.bin")):
-            if not re.fullmatch(r"[0-9a-f]{16}", f.stem) or f.stem in known: continue
-            if f.stat().st_size > 16*1024*1024+0x880+12: continue
+        total = 0
+        files = sorted(incoming.glob("*.bin"))
+        if len(files) > 8192: raise ValueError("Too many shader captures")
+        for f in files:
+            if f.stem in known: continue
+            if f.is_symlink() or not re.fullmatch(r"[0-9a-f]{16}", f.stem):
+                raise ValueError("Invalid capture filename")
+            size = f.stat().st_size
+            total += size
+            if size > 16*1024*1024+0x880+12 or total > 256*1024*1024:
+                raise ValueError("Capture exceeds size limits")
             b = f.read_bytes()
-            if len(b) < 12 or b[:4] != b"DMSC": continue
+            if len(b) < 16 or b[:4] != b"DMSC":
+                raise ValueError("Invalid capture header: " + f.name)
             nc, nk = struct.unpack_from("<2I", b, 4)
-            if not 0x760 <= nc <= 0x880 or not nk or len(b) != 12+nc+nk or b[12:16] != bytes.fromhex("34127698"): continue
-            if hashlib.sha256(b[12:]).hexdigest()[:16] != f.stem: continue
+            if not 0x760 <= nc <= 0x880 or not nk or len(b) != 12+nc+nk or b[12:16] != bytes.fromhex("34127698"):
+                raise ValueError("Invalid capture lengths: " + f.name)
+            if hashlib.sha256(b[12:]).hexdigest()[:16] != f.stem:
+                raise ValueError("Capture content hash mismatch: " + f.name)
             target = dest/f.name
             if not target.is_file() or target.read_bytes() != b:
                 partial = dest/(f.name+".partial")
-                partial.write_bytes(b); partial.replace(target)
+                try:
+                    partial.write_bytes(b); partial.replace(target)
+                finally: partial.unlink(missing_ok=True)
                 count += 1
         return count, detail or (f"startup sample: at least {frames} presentations" if frames else "startup sample: no presentations observed")
     finally:
