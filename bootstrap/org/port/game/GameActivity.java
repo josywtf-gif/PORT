@@ -10,12 +10,16 @@ import java.util.*;
 
 public class GameActivity extends NativeActivity {
     private static final int PICK_DRIVER=4132;
-    private RandomAccessFile processLock;
+    private static RandomAccessFile processLock;
+    private static java.nio.channels.FileLock heldLock;
 
     @Override public void onCreate(android.os.Bundle state) {
         try {
-            processLock=new RandomAccessFile(new File(getFilesDir(),"port-game.lock"),"rw");
-            if(processLock.getChannel().tryLock()==null) throw new IOException("Game process already running");
+            if(heldLock==null) {
+                processLock=new RandomAccessFile(new File(getFilesDir(),"port-game.lock"),"rw");
+                heldLock=processLock.getChannel().tryLock();
+                if(heldLock==null) throw new IOException("Game process already running");
+            }
         } catch(IOException e) { throw new IllegalStateException(e); }
         super.onCreate(state);
         if(getIntent().getBooleanExtra("port.warm",false)) showShaderPreparation();

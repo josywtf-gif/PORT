@@ -18,7 +18,7 @@ public class Bootstrap extends Activity {
     private static final Object LOCK = new Object();
     private ProgressBar bar;
     private TextView message;
-    private volatile boolean closed;
+    private volatile boolean closed, warmRequested;
     private int shownProgress;
     private android.animation.ValueAnimator progressAnim;
     @Override public void onCreate(Bundle b) {
@@ -99,7 +99,7 @@ public class Bootstrap extends Activity {
                     if (closed || isFinishing()) return;
                     Intent i = new Intent(this, GameActivity.class);
                     i.putExtra("nx2a.data_root",root.getAbsolutePath());
-                    i.putExtra("port.warm",new File(root,"port-warm-request").isFile());
+                    i.putExtra("port.warm",warmRequested);
                     startActivity(i); finish();
                 });
             } catch (Exception e) {
@@ -225,12 +225,16 @@ public class Bootstrap extends Activity {
         File request=new File(root,"port-warm-request");
         // An interrupted warm-up must not trap a device in an automatic crash loop.
         // Keep the failure evidence and skip the optional preflight on the next launch.
-        if(warm && !changed && request.isFile()) warm=false;
+        if(warm && !changed && request.isFile()) {
+            // Keep the marker until the driver changes; do not retry an interrupted compiler every other launch.
+            warm=false;
+        }
         if(warm) {
             Files.deleteIfExists(new File(root,"port-warm-status").toPath());
             Files.write(request.toPath(),identity.getBytes(StandardCharsets.UTF_8));
-        } else Files.deleteIfExists(request.toPath());
+        } else if(ready.isFile() || !bundle.isFile()) Files.deleteIfExists(request.toPath());
         String value=oldValue.replaceAll("(?m)^DM_VK_DRIVER=.*\\R?", "").replaceAll("(?m)^PORT_VK_WARM=.*\\R?", "");
+        warmRequested=warm;
         if(warm) value+="\nPORT_VK_WARM=1\n";
         if(!active.isEmpty()) value+="\nDM_VK_DRIVER="+active+"\n";
         DriverZip.prune(this,active);
