@@ -39,7 +39,7 @@ import java.io.File
 internal fun PortCompileHome(
     target: File?, vm: BuildsViewModel, keys: String, envReady: Boolean,
     actions: AppActions, onRequest: (PickerRequest) -> Unit, onSettings: () -> Unit,
-    advanced: @Composable () -> Unit,
+    advanced: @Composable ((PickerRequest) -> Unit, () -> Unit) -> Unit,
 ) {
     var sheet by remember { mutableStateOf("") }
     val info = vm.gameInfo.info
@@ -154,7 +154,9 @@ internal fun PortCompileHome(
                                 style = MaterialTheme.typography.titleLarge)
                             TextButton(onClick = { sheet = "" }) { Text(stringResource(R.string.common_close)) }
                         }
-                        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { advanced() }
+                        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                            advanced({ request -> sheet = ""; onRequest(request) }, { sheet = ""; onSettings() })
+                        }
                     }
                 }
             }

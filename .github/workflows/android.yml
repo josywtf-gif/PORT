@@ -40,6 +40,7 @@ jobs:
           echo "DOTNET=$(command -v dotnet)" >> "$GITHUB_ENV"
       - name: Build and verify
         run: |
+          python3 tests/test_release_retention.py
           bash scripts/build_android.sh
           mkdir -p dist
           cp work/upstream/android/app/build/outputs/apk/debug/app-debug.apk dist/PORT.apk
