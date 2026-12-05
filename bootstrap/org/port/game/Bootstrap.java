@@ -180,14 +180,7 @@ public class Bootstrap extends Activity {
                 || !new File(stage,"RomFS").isDirectory()) throw new IOException("Cache verification failed");
             // A changed payload may contain different shaders or pipeline-state recipes.
             // Keep recipes for driver changes within the same payload, not across APK updates.
-            File[] captures=new File(root,"captured_shaders").listFiles((dir,name)->name.matches("[0-9a-f]{16}\\.bin"));
-            if(captures!=null&&captures.length<=8192) {
-                File target=new File(stage,"captured_shaders"); target.mkdirs(); long bytes=0;
-                for(File f:captures) {
-                    if(!f.isFile()||f.length()<12||f.length()>16L*1024*1024||(bytes+=f.length())>256L*1024*1024) continue;
-                    Files.copy(f.toPath(),new File(target,f.getName()).toPath(),StandardCopyOption.REPLACE_EXISTING);
-                }
-            }
+            // Discovery products are compiler-only. Do not copy obsolete capture files into a final APK payload.
             File oldSettings=new File(root,"settings.txt");
             if(oldSettings.isFile()) Files.copy(oldSettings.toPath(),new File(stage,"settings.txt").toPath(),StandardCopyOption.REPLACE_EXISTING);
             File env=new File(stage,"env.txt");
