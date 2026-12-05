@@ -1,0 +1,388 @@
+{
+  "nxnative/dm/android/front_android.c": [
+    {
+      "old": "atomic_store(&g_set_fps_pin, v == 60 || v == 40 || v == 30 ? v : 0);",
+      "replacement": "atomic_store(&g_set_fps_pin, v == 60 || v == 40 || v == 30 || v == -1 ? v : 0);"
+    },
+    {
+      "old": "int n = v == 60 || v == 40 || v == 30 ? v : 0; atomic_store(&g_set_fps_pin, n); if (n) setenv(\"DM_FPS_PIN\", n == 60 ? \"60\" : n == 40 ? \"40\" : \"30\", 1); else unsetenv(\"DM_FPS_PIN\");",
+      "replacement": "int n = v == 60 || v == 40 || v == 30 || v == -1 ? v : 0; atomic_store(&g_set_fps_pin, n); if (n || getenv(\"PORT_STANDALONE\")) setenv(\"DM_FPS_PIN\", n == 60 ? \"60\" : n == 40 ? \"40\" : n == 30 ? \"30\" : n == -1 ? \"-1\" : \"0\", 1); else unsetenv(\"DM_FPS_PIN\");"
+    },
+    {
+      "old": "int v = atomic_load(&g_set_fps_pin), n = v == 0 ? 60 : v == 60 ? 40 : v == 40 ? 30 : 0;",
+      "replacement": "int v = atomic_load(&g_set_fps_pin), n = v == 0 ? (getenv(\"PORT_STANDALONE\") ? -1 : 60) : v == -1 ? 60 : v == 60 ? 40 : v == 40 ? 30 : 0;"
+    },
+    {
+      "old": "        if (n) setenv(\"DM_FPS_PIN\", n == 60 ? \"60\" : n == 40 ? \"40\" : \"30\", 1); else unsetenv(\"DM_FPS_PIN\");",
+      "replacement": "        if (n || getenv(\"PORT_STANDALONE\")) setenv(\"DM_FPS_PIN\", n == 60 ? \"60\" : n == 40 ? \"40\" : n == 30 ? \"30\" : n == -1 ? \"-1\" : \"0\", 1); else unsetenv(\"DM_FPS_PIN\");"
+    },
+    {
+      "old": "        SP_ROW(0, OVS_TITLE, \"%s\", TR(\"Importing the save\", \"正在导入存档\")); SP_ROW(1, OVS_ITEM, \"%s\", g_sp.pick.name); sp_size(rows[1].right, sizeof rows[1].right, &g_sp.pick);",
+      "replacement": "        SP_ROW(0, OVS_TITLE, \"%s\", PORT_TR(\"Импорт сохранения\", \"Importing the save\", \"正在导入存档\")); SP_ROW(1, OVS_ITEM, \"%s\", g_sp.pick.name); sp_size(rows[1].right, sizeof rows[1].right, &g_sp.pick);"
+    },
+    {
+      "old": "        SP_ROW(2, OVS_NOTE, \"%s\", TR(\"The game closes now. Open it again:\", \"游戏即将关闭，请重新打开：\"));",
+      "replacement": "        SP_ROW(2, OVS_NOTE, \"%s\", PORT_TR(\"Игра закроется. Запустите её снова:\", \"The game closes now. Open it again:\", \"游戏即将关闭，请重新打开：\"));"
+    },
+    {
+      "old": "        SP_ROW(3, OVS_NOTE, \"%s\", TR(\"the save is imported as it starts.\", \"启动时将自动导入该存档。\"));",
+      "replacement": "        SP_ROW(3, OVS_NOTE, \"%s\", PORT_TR(\"сохранение загрузится при запуске.\", \"the save is imported as it starts.\", \"启动时将自动导入该存档。\"));"
+    },
+    {
+      "old": "        SP_ROW(0, OVS_TITLE, \"%s\", TR(\"Import this save?\", \"确定导入此存档？\")); SP_ROW(1, OVS_ITEM, \"%s\", g_sp.pick.name); sp_size(rows[1].right, sizeof rows[1].right, &g_sp.pick);",
+      "replacement": "        SP_ROW(0, OVS_TITLE, \"%s\", PORT_TR(\"Импортировать сохранение?\", \"Import this save?\", \"确定导入此存档？\")); SP_ROW(1, OVS_ITEM, \"%s\", g_sp.pick.name); sp_size(rows[1].right, sizeof rows[1].right, &g_sp.pick);"
+    },
+    {
+      "old": "        SP_ROW(2, OVS_NOTE, \"%s\", TR(\"Your current save is exported first,\", \"会先导出当前存档，\"));",
+      "replacement": "        SP_ROW(2, OVS_NOTE, \"%s\", PORT_TR(\"Текущее сохранение будет экспортировано,\", \"Your current save is exported first,\", \"会先导出当前存档，\"));"
+    },
+    {
+      "old": "        SP_ROW(3, OVS_NOTE, \"%s\", TR(\"then the game closes: open it again.\", \"随后关闭游戏，请重新打开。\"));",
+      "replacement": "        SP_ROW(3, OVS_NOTE, \"%s\", PORT_TR(\"затем игра закроется. Запустите её снова.\", \"then the game closes: open it again.\", \"随后关闭游戏，请重新打开。\"));"
+    },
+    {
+      "old": "        SP_ROW(OVM_VIEW_ROWS - 2, OVS_BUTTON, \"%s\", TR(\"Import and close\", \"导入并关闭\")); SP_ROW(OVM_VIEW_ROWS - 1, OVS_BACK, \"%s\", TR(\"Cancel\", \"取消\"));",
+      "replacement": "        SP_ROW(OVM_VIEW_ROWS - 2, OVS_BUTTON, \"%s\", PORT_TR(\"Импорт и выход\", \"Import and close\", \"导入并关闭\")); SP_ROW(OVM_VIEW_ROWS - 1, OVS_BACK, \"%s\", PORT_TR(\"Отмена\", \"Cancel\", \"取消\"));"
+    },
+    {
+      "old": "        SP_ROW(0, OVS_TITLE, \"%s\", TR(\"Import a save\", \"导入存档\"));",
+      "replacement": "        SP_ROW(0, OVS_TITLE, \"%s\", PORT_TR(\"Импорт сохранения\", \"Import a save\", \"导入存档\"));"
+    },
+    {
+      "old": "            SP_ROW(1, OVS_NOTE, \"%s\", TR(\"No saves yet. Export one, or put a save folder\", \"暂无存档。请先导出，或将存档文件夹\"));",
+      "replacement": "            SP_ROW(1, OVS_NOTE, \"%s\", PORT_TR(\"Нет сохранений. Экспортируйте или поместите папку\", \"No saves yet. Export one, or put a save folder\", \"暂无存档。请先导出，或将存档文件夹\"));"
+    },
+    {
+      "old": "            SP_ROW(2, OVS_NOTE, \"%s\", TR(\"(a console's, as its save tools copy it) in\", \"放入以下目录：\"));",
+      "replacement": "            SP_ROW(2, OVS_NOTE, \"%s\", PORT_TR(\"с сохранением в\", \"(a console's, as its save tools copy it) in\", \"放入以下目录：\"));"
+    },
+    {
+      "old": "        SP_ROW(OVM_VIEW_ROWS - 1, OVS_BACK, \"%s\", TR(\"Back\", \"返回\"));",
+      "replacement": "        SP_ROW(OVM_VIEW_ROWS - 1, OVS_BACK, \"%s\", PORT_TR(\"Назад\", \"Back\", \"返回\"));"
+    },
+    {
+      "old": "    const char *t = title && *title ? title : guide && *guide ? guide : sub && *sub ? sub : TR(\"Enter text\", \"输入文本\");",
+      "replacement": "    const char *t = title && *title ? title : guide && *guide ? guide : sub && *sub ? sub : PORT_TR(\"Введите текст\", \"Enter text\", \"输入文本\");"
+    }
+  ],
+  "nxnative/dm/host/dm_pacing.c": [
+    {
+      "old": "    const char *e = getenv(\"DM_ADAPTIVE_FPS\");\n    if (explicit_set) *explicit_set = e && *e;",
+      "replacement": "    const char *pin = getenv(\"DM_FPS_PIN\");\n    if (getenv(\"PORT_STANDALONE\") && pin && *pin) {\n        if (explicit_set) *explicit_set = 1;\n        return atoi(pin) != -1;\n    }\n    const char *e = getenv(\"DM_ADAPTIVE_FPS\");\n    if (explicit_set) *explicit_set = e && *e;"
+    }
+  ],
+  "nxnative/dm/android/perf_android.c": [
+    {
+      "old": "        atomic_store(&g_adapt, dm_pacing_adaptive(&explicit_override));   // dm_pacing.c",
+      "replacement": "        int previous = atomic_load(&g_adapt), next = dm_pacing_adaptive(&explicit_override);\n        atomic_store(&g_adapt, next);\n        if (previous != next) { g_step = 0; g_nwork = g_nshown = g_ok_frames = 0; g_last_change = g_last_up = 0; }"
+    },
+    {
+      "old": "        if (pin != g_fps_pin) { g_fps_pin = pin; LOG(\"[perf] adaptive frame rate %s\", pin < 0 ? \"free again\" : \"pinned\"); }",
+      "replacement": "        if (pin != g_fps_pin) { g_fps_pin = pin; g_step = pin < 0 ? 0 : pin; g_nwork = g_nshown = g_ok_frames = 0; g_last_change = g_last_up = 0; LOG(\"[perf] adaptive frame rate %s\", pin < 0 ? \"free again\" : \"pinned\"); }"
+    },
+    {
+      "old": "    if (now - g_last_change < 4000000000ll) return;",
+      "replacement": "    // Do not interpret initial loading and the first swapchain setup as sustained overload.\n    if (!g_last_change && getenv(\"PORT_STANDALONE\")) { g_last_change = now; g_nwork = g_nshown = g_ok_frames = 0; }\n    if (now - g_last_change < 4000000000ll) return;"
+    }
+  ],
+  "nxnative/dm/android/gfx_vk_present.c": [
+    {
+      "old": "return v == 60 ? 1 : v == 40 ? 2 : v == 30 ? 3 : 0; }   // the frame-rate pin row",
+      "replacement": "return v == 60 ? 1 : v == 40 ? 2 : v == 30 ? 3 : v == -1 && getenv(\"PORT_STANDALONE\") ? 4 : 0; }   // the frame-rate pin row"
+    },
+    {
+      "old": "it == OVM_PIN ? 4 : 0;",
+      "replacement": "it == OVM_PIN ? (getenv(\"PORT_STANDALONE\") ? 5 : 4) : 0;"
+    },
+    {
+      "old": "    if (it == OVM_PIN) return v == 1 ? \"60\" : v == 2 ? \"40\" : v == 3 ? \"30\" : TR(\"Follow\", \"跟随\");",
+      "replacement": "    if (it == OVM_PIN) return v == 1 ? \"60\" : v == 2 ? \"40\" : v == 3 ? \"30\" : v == 4 ? \"Оригинал\" : getenv(\"PORT_STANDALONE\") ? \"Адаптивно\" : TR(\"Follow\", \"跟随\");"
+    },
+    {
+      "old": "    const char *wide[4] = {TR(\"Shift\", \"大小写\"), TR(\"Space\", \"空格\"), TR(\"Del\", \"退格\"), TR(\"OK\", \"确定\")};",
+      "replacement": "    const char *wide[4] = {PORT_TR(\"Регистр\", \"Shift\", \"大小写\"), PORT_TR(\"Пробел\", \"Space\", \"空格\"), PORT_TR(\"Удалить\", \"Del\", \"退格\"), PORT_TR(\"ОК\", \"OK\", \"确定\")};"
+    },
+    {
+      "old": "    const char *k = TR(\"A key  B delete  Y shift  + OK  - cancel\", \"A 输入  B 删除  Y 大小写  + 确定  - 取消\");   // one line, centred, smaller until it fits",
+      "replacement": "    const char *k = PORT_TR(\"A ввод  B удалить  Y регистр  + OK  - отмена\", \"A key  B delete  Y shift  + OK  - cancel\", \"A 输入  B 删除  Y 大小写  + 确定  - 取消\");   // one line, centred, smaller until it fits"
+    },
+    {
+      "old": "    case OVM_OVERLAY: return TR(\"Show gamepad\", \"显示手柄\");",
+      "replacement": "    case OVM_OVERLAY: return PORT_TR(\"Экранный геймпад\", \"Show gamepad\", \"显示手柄\");"
+    },
+    {
+      "old": "    case OVM_OPACITY: return TR(\"Opacity\", \"透明度\");",
+      "replacement": "    case OVM_OPACITY: return PORT_TR(\"Прозрачность\", \"Opacity\", \"透明度\");"
+    },
+    {
+      "old": "    case OVM_EDIT: return TR(\"Edit layout\", \"编辑布局\");",
+      "replacement": "    case OVM_EDIT: return PORT_TR(\"Настроить кнопки\", \"Edit layout\", \"编辑布局\");"
+    },
+    {
+      "old": "    case OVM_RUMBLE: return TR(\"Rumble\", \"震动\");",
+      "replacement": "    case OVM_RUMBLE: return PORT_TR(\"Вибрация\", \"Rumble\", \"震动\");"
+    },
+    {
+      "old": "    case OVM_FPS: return TR(\"Show FPS\", \"显示帧率\");",
+      "replacement": "    case OVM_FPS: return PORT_TR(\"Показать FPS\", \"Show FPS\", \"显示帧率\");"
+    },
+    {
+      "old": "    case OVM_SR: return TR(\"Super resolution\", \"超级分辨率\");",
+      "replacement": "    case OVM_SR: return PORT_TR(\"Суперразрешение\", \"Super resolution\", \"超级分辨率\");"
+    },
+    {
+      "old": "    case OVM_STRETCH: return TR(\"Fill screen\", \"铺满屏幕\");",
+      "replacement": "    case OVM_STRETCH: return PORT_TR(\"Растянуть на экран\", \"Fill screen\", \"铺满屏幕\");"
+    },
+    {
+      "old": "    case OVM_SHARP: return TR(\"Sharpness\", \"锐度\");",
+      "replacement": "    case OVM_SHARP: return PORT_TR(\"Резкость\", \"Sharpness\", \"锐度\");"
+    },
+    {
+      "old": "    case OVM_MODE: return TR(\"Resolution mode\", \"模式\");",
+      "replacement": "    case OVM_MODE: return PORT_TR(\"Режим разрешения\", \"Mode\", \"模式\");"
+    },
+    {
+      "old": "    case OVM_EXPORT: return TR(\"Export save\", \"导出存档\");",
+      "replacement": "    case OVM_EXPORT: return PORT_TR(\"Экспорт сохранений\", \"Export save\", \"导出存档\");"
+    },
+    {
+      "old": "    case OVM_IMPORT: return TR(\"Import save\", \"导入存档\");",
+      "replacement": "    case OVM_IMPORT: return PORT_TR(\"Импорт сохранений\", \"Import save\", \"导入存档\");"
+    },
+    {
+      "old": "    case OVM_PAD: return TR(\"Face buttons\", \"按键布局\");",
+      "replacement": "    case OVM_PAD: return PORT_TR(\"Раскладка кнопок\", \"Face buttons\", \"按键布局\");"
+    },
+    {
+      "old": "    case OVM_FRAMEGEN: return TR(\"Frame generation\", \"帧生成\");",
+      "replacement": "    case OVM_FRAMEGEN: return PORT_TR(\"Генерация кадров\", \"Frame generation\", \"帧生成\");"
+    },
+    {
+      "old": "    case OVM_FG_TARGET: return TR(\"Target FPS\", \"目标帧率\");",
+      "replacement": "    case OVM_FG_TARGET: return PORT_TR(\"Целевой FPS\", \"Target FPS\", \"目标帧率\");"
+    },
+    {
+      "old": "    case OVM_AUDIO: return TR(\"Audio output\", \"音频输出\");",
+      "replacement": "    case OVM_AUDIO: return PORT_TR(\"Вывод звука\", \"Audio output\", \"音频输出\");"
+    },
+    {
+      "old": "    case OVM_ZONE: return TR(\"Stick area\", \"摇杆区域\");",
+      "replacement": "    case OVM_ZONE: return PORT_TR(\"Зона стиков\", \"Stick area\", \"摇杆区域\");"
+    },
+    {
+      "old": "    case OVM_ROW_FPS: return TR(\"FPS row\", \"帧率行\");",
+      "replacement": "    case OVM_ROW_FPS: return PORT_TR(\"Строка FPS\", \"FPS row\", \"帧率行\");"
+    },
+    {
+      "old": "    case OVM_ROW_SOC: return TR(\"SOC row\", \"SoC 行\");",
+      "replacement": "    case OVM_ROW_SOC: return PORT_TR(\"Строка SoC\", \"SOC row\", \"SoC 行\");"
+    },
+    {
+      "old": "    case OVM_ROW_BAT: return TR(\"BAT row\", \"电量行\");",
+      "replacement": "    case OVM_ROW_BAT: return PORT_TR(\"Строка батареи\", \"BAT row\", \"电量行\");"
+    },
+    {
+      "old": "    case OVM_ROW_DRV: return TR(\"Driver row\", \"驱动行\");",
+      "replacement": "    case OVM_ROW_DRV: return PORT_TR(\"Строка драйвера\", \"Driver row\", \"驱动行\");"
+    },
+    {
+      "old": "    case OVM_ROW_GRAPH: return TR(\"Graph row\", \"帧时图\");",
+      "replacement": "    case OVM_ROW_GRAPH: return PORT_TR(\"График кадров\", \"Graph row\", \"帧时图\");"
+    },
+    {
+      "old": "    case OVM_POS: return TR(\"Position\", \"位置\");",
+      "replacement": "    case OVM_POS: return PORT_TR(\"Положение\", \"Position\", \"位置\");"
+    },
+    {
+      "old": "    case OVM_COLOUR: return TR(\"Colour\", \"颜色\");",
+      "replacement": "    case OVM_COLOUR: return PORT_TR(\"Цвет\", \"Colour\", \"颜色\");"
+    },
+    {
+      "old": "    case OVM_OUTLINE: return TR(\"Outline\", \"描边\");",
+      "replacement": "    case OVM_OUTLINE: return PORT_TR(\"Обводка\", \"Outline\", \"描边\");"
+    },
+    {
+      "old": "    case OVM_SIZE: return TR(\"Size\", \"大小\");",
+      "replacement": "    case OVM_SIZE: return PORT_TR(\"Размер\", \"Size\", \"大小\");"
+    },
+    {
+      "old": "    case OVM_RESUME: return TR(\"Resume\", \"继续游戏\");",
+      "replacement": "    case OVM_RESUME: return PORT_TR(\"Продолжить\", \"Resume\", \"继续游戏\");"
+    },
+    {
+      "old": "    case OVM_EXIT: return TR(\"Exit game\", \"退出游戏\");",
+      "replacement": "    case OVM_EXIT: return PORT_TR(\"Выйти из игры\", \"Exit game\", \"退出游戏\");"
+    },
+    {
+      "old": "    case OVM_PIN: return TR(\"Frame rate step\", \"帧率档位\");",
+      "replacement": "    case OVM_PIN: return PORT_TR(\"Ограничение FPS\", \"Frame rate step\", \"帧率档位\");"
+    },
+    {
+      "old": "    case OVM_OC: return TR(\"GPU turbo\", \"GPU 超频\");",
+      "replacement": "    case OVM_OC: return PORT_TR(\"Турбо GPU\", \"GPU turbo\", \"GPU 超频\");"
+    },
+    {
+      "old": "    case OVM_MOTION: return TR(\"Motion aiming\", \"体感瞄准\");",
+      "replacement": "    case OVM_MOTION: return PORT_TR(\"Гироскоп\", \"Motion aiming\", \"体感瞄准\");"
+    },
+    {
+      "old": "    case OVM_EDIT: return TR(\"Edit\", \"编辑\");",
+      "replacement": "    case OVM_EDIT: return PORT_TR(\"Изменить\", \"Edit\", \"编辑\");"
+    },
+    {
+      "old": "    case OVM_EXPORT: return TR(\"Export\", \"导出\");",
+      "replacement": "    case OVM_EXPORT: return PORT_TR(\"Экспорт\", \"Export\", \"导出\");"
+    },
+    {
+      "old": "    case OVM_IMPORT: return TR(\"Import\", \"导入\");",
+      "replacement": "    case OVM_IMPORT: return PORT_TR(\"Импорт\", \"Import\", \"导入\");"
+    },
+    {
+      "old": "    case OVM_AUDIO: return TR(\"Select\", \"选择\");",
+      "replacement": "    case OVM_AUDIO: return PORT_TR(\"Выбрать\", \"Select\", \"选择\");"
+    },
+    {
+      "old": "static const char *ovm_mode(int i) { return i ? TR(\"Docked\", \"底座\") : TR(\"Handheld\", \"掌机\"); }",
+      "replacement": "static const char *ovm_mode(int i) { return i ? PORT_TR(\"Док-станция\", \"Docked\", \"底座\") : PORT_TR(\"Портативный\", \"Handheld\", \"掌机\"); }"
+    },
+    {
+      "old": "static const char *ovm_pad(int i) { return i ? TR(\"Label\", \"标签\") : TR(\"Position\", \"位置\"); }   // a controller's face buttons (front_android.c pad_labels)",
+      "replacement": "static const char *ovm_pad(int i) { return i ? PORT_TR(\"По надписи\", \"Label\", \"标签\") : PORT_TR(\"Положение\", \"Position\", \"位置\"); }   // a controller's face buttons (front_android.c pad_labels)"
+    },
+    {
+      "old": "static const char *ovm_target(int i) { return i ? TR(\"No limit\", \"不限帧\") : \"60 FPS\"; }",
+      "replacement": "static const char *ovm_target(int i) { return i ? PORT_TR(\"Без лимита\", \"No limit\", \"不限帧\") : \"60 FPS\"; }"
+    },
+    {
+      "old": "static const char *ovm_zone(int i) { return i ? TR(\"Half\", \"半屏\") : TR(\"Circle\", \"圆圈\"); }   // the sticks' touch area (dm_overlay_stick_zone); \"Half screen\" was the widest row, and the widest row sets every label's size (ov_menu_panel)",
+      "replacement": "static const char *ovm_zone(int i) { return i ? PORT_TR(\"Половина\", \"Half\", \"半屏\") : PORT_TR(\"Круг\", \"Circle\", \"圆圈\"); }   // the sticks' touch area (dm_overlay_stick_zone); \"Half screen\" was the widest row, and the widest row sets every label's size (ov_menu_panel)"
+    },
+    {
+      "old": "                     : sw + gap + fmaxf(cv_text_w(TR(\"ON\", \"开\"), is), cv_text_w(TR(\"OFF\", \"关\"), is));",
+      "replacement": "                     : sw + gap + fmaxf(cv_text_w(PORT_TR(\"ВКЛ\", \"ON\", \"开\"), is), cv_text_w(PORT_TR(\"ВЫКЛ\", \"OFF\", \"关\"), is));"
+    },
+    {
+      "old": "            const char *x = dm_menu_exit_armed() ? TR(\"Exit game?\", \"退出游戏?\") : ovm_label(OVM_EXIT), *w = ovm_label(OVM_RESUME);",
+      "replacement": "            const char *x = dm_menu_exit_armed() ? PORT_TR(\"Выйти из игры?\", \"Exit game?\", \"退出游戏?\") : ovm_label(OVM_EXIT), *w = ovm_label(OVM_RESUME);"
+    },
+    {
+      "old": "            snprintf(v, sizeof v, \"%s\", x == OVX_BUSY ? TR(\"Exporting...\", \"导出中...\") : x == OVX_DONE ? nm : x == OVX_NOSAVE ? TR(\"No save yet\", \"还没有存档\") : TR(\"Failed\", \"失败\"));",
+      "replacement": "            snprintf(v, sizeof v, \"%s\", x == OVX_BUSY ? PORT_TR(\"Экспорт…\", \"Exporting...\", \"导出中...\") : x == OVX_DONE ? nm : x == OVX_NOSAVE ? PORT_TR(\"Нет сохранений\", \"No save yet\", \"还没有存档\") : PORT_TR(\"Ошибка\", \"Failed\", \"失败\"));"
+    },
+    {
+      "old": "            const char *word = disabled ? TR(\"Unavailable\", \"不可用\") : on ? TR(\"ON\", \"开\") : TR(\"OFF\", \"关\");",
+      "replacement": "            const char *word = disabled ? PORT_TR(\"Недоступно\", \"Unavailable\", \"不可用\") : on ? PORT_TR(\"ВКЛ\", \"ON\", \"开\") : PORT_TR(\"ВЫКЛ\", \"OFF\", \"关\");"
+    },
+    {
+      "old": "    return c->kind == OV_STICK_L ? TR(\"Left stick\", \"左摇杆\") : c->kind == OV_STICK_R ? TR(\"Right stick\", \"右摇杆\")",
+      "replacement": "    return c->kind == OV_STICK_L ? PORT_TR(\"Левый стик\", \"Left stick\", \"左摇杆\") : c->kind == OV_STICK_R ? PORT_TR(\"Правый стик\", \"Right stick\", \"右摇杆\")"
+    },
+    {
+      "old": "         : c->kind == OV_DPAD ? TR(\"D-pad\", \"十字键\") : c->kind == OV_MENU ? TR(\"Menu button\", \"菜单键\")",
+      "replacement": "         : c->kind == OV_DPAD ? PORT_TR(\"Крестовина\", \"D-pad\", \"十字键\") : c->kind == OV_MENU ? PORT_TR(\"Кнопка меню\", \"Menu button\", \"菜单键\")"
+    },
+    {
+      "old": "         : !strcmp(c->label, \"-\") ? TR(\"Minus\", \"减号键\") : !strcmp(c->label, \"+\") ? TR(\"Plus\", \"加号键\") : c->label;",
+      "replacement": "         : !strcmp(c->label, \"-\") ? PORT_TR(\"Минус\", \"Minus\", \"减号键\") : !strcmp(c->label, \"+\") ? PORT_TR(\"Плюс\", \"Plus\", \"加号键\") : c->label;"
+    },
+    {
+      "old": "    case OVE_RESET: return TR(\"Reset\", \"重置\");",
+      "replacement": "    case OVE_RESET: return PORT_TR(\"Сброс\", \"Reset\", \"重置\");"
+    },
+    {
+      "old": "    case OVE_CANCEL: return TR(\"Cancel\", \"取消\");",
+      "replacement": "    case OVE_CANCEL: return PORT_TR(\"Отмена\", \"Cancel\", \"取消\");"
+    },
+    {
+      "old": "    case OVE_SAVE: return TR(\"Save\", \"保存\");",
+      "replacement": "    case OVE_SAVE: return PORT_TR(\"Сохранить\", \"Save\", \"保存\");"
+    },
+    {
+      "old": "    case OVE_GRID: return TR(\"Snap to grid: Off\", \"吸附网格：关\");",
+      "replacement": "    case OVE_GRID: return PORT_TR(\"Сетка: выкл.\", \"Snap to grid: Off\", \"吸附网格：关\");"
+    },
+    {
+      "old": "    case OVE_HIDE: return TR(\"Hide\", \"隐藏\");",
+      "replacement": "    case OVE_HIDE: return PORT_TR(\"Скрыть\", \"Hide\", \"隐藏\");"
+    },
+    {
+      "old": "    case OVE_DISCARD: return TR(\"Discard\", \"放弃\");",
+      "replacement": "    case OVE_DISCARD: return PORT_TR(\"Отменить\", \"Discard\", \"放弃\");"
+    },
+    {
+      "old": "    case OVE_KEEP: return TR(\"Keep editing\", \"继续编辑\");",
+      "replacement": "    case OVE_KEEP: return PORT_TR(\"Продолжить\", \"Keep editing\", \"继续编辑\");"
+    },
+    {
+      "old": "    if (sel >= 0 && sel < OV_N && hid) snprintf(hint, sizeof hint, \"%s%s\", ov_ctl_name(&OV_CTLS[sel]), TR(\": hidden, Show\", \"：已隐藏，点击显示\"));",
+      "replacement": "    if (sel >= 0 && sel < OV_N && hid) snprintf(hint, sizeof hint, \"%s%s\", ov_ctl_name(&OV_CTLS[sel]), PORT_TR(\": скрыта, показать\", \": hidden, Show\", \"：已隐藏，点击显示\"));"
+    },
+    {
+      "old": "    else if (sel >= 0 && sel < OV_N) snprintf(hint, sizeof hint, \"%s%s\", ov_ctl_name(&OV_CTLS[sel]), TR(\": drag, pinch, - +\", \"：拖动、双指缩放、- +\"));   // (short: 2x-scale letters on a phone)",
+      "replacement": "    else if (sel >= 0 && sel < OV_N) snprintf(hint, sizeof hint, \"%s%s\", ov_ctl_name(&OV_CTLS[sel]), PORT_TR(\": двигать, масштаб - +\", \": drag, pinch, - +\", \"：拖动、双指缩放、- +\"));   // (short: 2x-scale letters on a phone)"
+    },
+    {
+      "old": "    else snprintf(hint, sizeof hint, \"%s\", TR(\"Drag to move, pinch to resize\", \"拖动移动，双指缩放\"));",
+      "replacement": "    else snprintf(hint, sizeof hint, \"%s\", PORT_TR(\"Перетащите или измените размер\", \"Drag to move, pinch to resize\", \"拖动移动，双指缩放\"));"
+    },
+    {
+      "old": "        cv_button(cv, b, i == OVE_HIDE && hid ? TR(\"Show\", \"显示\") : grid ? TR(\"Snap to grid: On\", \"吸附网格：开\") : ov_ed_word(i), i == OVE_SAVE || grid || (i == OVE_HIDE && hid), i == held); }",
+      "replacement": "        cv_button(cv, b, i == OVE_HIDE && hid ? PORT_TR(\"Показать\", \"Show\", \"显示\") : grid ? PORT_TR(\"Сетка: вкл.\", \"Snap to grid: On\", \"吸附网格：开\") : ov_ed_word(i), i == OVE_SAVE || grid || (i == OVE_HIDE && hid), i == held); }"
+    },
+    {
+      "old": "    const char *q = TR(\"Discard your changes?\", \"放弃更改？\"); int qs = (int)fmaxf(1, roundf(pr[3] * 0.13f / PF_CAP)); while (qs > 1 && cv_text_w(q, qs) > pr[2] * 0.9f) qs--;",
+      "replacement": "    const char *q = PORT_TR(\"Отменить изменения?\", \"Discard your changes?\", \"放弃更改？\"); int qs = (int)fmaxf(1, roundf(pr[3] * 0.13f / PF_CAP)); while (qs > 1 && cv_text_w(q, qs) > pr[2] * 0.9f) qs--;"
+    },
+    {
+      "old": "            const char *render = TR(\"RENDER\", \"渲染\");",
+      "replacement": "            const char *render = PORT_TR(\"РЕНДЕР\", \"RENDER\", \"渲染\");"
+    },
+    {
+      "old": "            const char *output = measured ? TR(\"DISPLAY\", \"显示\") : TR(\"PRESENT\", \"提交\");",
+      "replacement": "            const char *output = measured ? PORT_TR(\"ЭКРАН\", \"DISPLAY\", \"显示\") : PORT_TR(\"ВЫВОД\", \"PRESENT\", \"提交\");"
+    },
+    {
+      "old": "    case OVM_PORT_DRIVER: return \"Vulkan driver\";",
+      "replacement": "    case OVM_PORT_DRIVER: return getenv(\"PORT_STANDALONE\") ? \"Драйвер и диагностика\" : \"Vulkan driver\";"
+    },
+    {
+      "old": "    case OVM_PORT_FPS_TARGET: return \"Game FPS (restart)\";",
+      "replacement": "    case OVM_PORT_FPS_TARGET: return getenv(\"PORT_STANDALONE\") ? \"FPS игры (перезапуск)\" : \"Game FPS (restart)\";"
+    },
+    {
+      "old": "    case OVM_PORT_DRIVER: return getenv(\"PORT_STANDALONE\") ? \"Select / restart\" : \"In library\";",
+      "replacement": "    case OVM_PORT_DRIVER: return getenv(\"PORT_STANDALONE\") ? \"Открыть\" : \"In library\";"
+    },
+    {
+      "old": "return fps == 30 ? \"30\" : fps == 60 ? \"60\" : \"Default\";",
+      "replacement": "return fps == 30 ? \"30\" : fps == 60 ? \"60\" : getenv(\"PORT_STANDALONE\") ? \"Оригинал\" : \"Default\";"
+    }
+  ],
+  "nxnative/dm/android/overlay_layout.h": [
+    {
+      "old": "#define TR(en, zh) (dm_ui_zh() ? (zh) : (en))",
+      "replacement": "#define TR(en, zh) (dm_ui_zh() ? (zh) : (en))\n#define PORT_TR(ru, en, zh) (getenv(\"PORT_STANDALONE\") ? (ru) : TR(en, zh))"
+    },
+    {
+      "old": "#define FPSO_POS_NAMES (dm_ui_zh() ? FPSO_POS_NAMES_ZH : FPSO_POS_NAMES_EN)",
+      "replacement": "static const char *const FPSO_POS_NAMES_RU[] = {\"Слева сверху\", \"Справа сверху\", \"Слева снизу\", \"Справа снизу\"};\n#define FPSO_POS_NAMES (getenv(\"PORT_STANDALONE\") ? FPSO_POS_NAMES_RU : dm_ui_zh() ? FPSO_POS_NAMES_ZH : FPSO_POS_NAMES_EN)"
+    },
+    {
+      "old": "#define FPSO_COLOUR_NAMES (dm_ui_zh() ? FPSO_COLOUR_NAMES_ZH : FPSO_COLOUR_NAMES_EN)",
+      "replacement": "static const char *const FPSO_COLOUR_NAMES_RU[] = {\"Белый\", \"Жёлтый\", \"Зелёный\", \"Голубой\", \"Пурпурный\"};\n#define FPSO_COLOUR_NAMES (getenv(\"PORT_STANDALONE\") ? FPSO_COLOUR_NAMES_RU : dm_ui_zh() ? FPSO_COLOUR_NAMES_ZH : FPSO_COLOUR_NAMES_EN)"
+    },
+    {
+      "old": "#define FPSO_OUTLINE_NAMES (dm_ui_zh() ? FPSO_OUTLINE_NAMES_ZH : FPSO_OUTLINE_NAMES_EN)",
+      "replacement": "static const char *const FPSO_OUTLINE_NAMES_RU[] = {\"Подложка\", \"Нет\", \"Тонкая\", \"Средняя\", \"Толстая\"};\n#define FPSO_OUTLINE_NAMES (getenv(\"PORT_STANDALONE\") ? FPSO_OUTLINE_NAMES_RU : dm_ui_zh() ? FPSO_OUTLINE_NAMES_ZH : FPSO_OUTLINE_NAMES_EN)"
+    },
+    {
+      "old": "#define FPSO_SIZE_NAMES (dm_ui_zh() ? FPSO_SIZE_NAMES_ZH : FPSO_SIZE_NAMES_EN)",
+      "replacement": "static const char *const FPSO_SIZE_NAMES_RU[] = {\"Малый\", \"Обычный\", \"Большой\", \"Очень большой\"};\n#define FPSO_SIZE_NAMES (getenv(\"PORT_STANDALONE\") ? FPSO_SIZE_NAMES_RU : dm_ui_zh() ? FPSO_SIZE_NAMES_ZH : FPSO_SIZE_NAMES_EN)"
+    },
+    {
+      "old": "#define OVM_TAB_NAMES (dm_ui_zh() ? OVM_TAB_NAMES_ZH : OVM_TAB_NAMES_EN)",
+      "replacement": "static const char *const OVM_TAB_NAMES_RU[] = {\"Геймпад\", \"Игра\", \"Графика\", \"Счётчик\", \"Стиль\"};\n#define OVM_TAB_NAMES (getenv(\"PORT_STANDALONE\") ? OVM_TAB_NAMES_RU : dm_ui_zh() ? OVM_TAB_NAMES_ZH : OVM_TAB_NAMES_EN)"
+    }
+  ]
+}
