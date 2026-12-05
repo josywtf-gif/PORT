@@ -97,6 +97,18 @@
     {
       "old": "                    r.ok -> TextButton(onClick = { exportState.clear() }) {\n                        Text(locale.str(R.string.common_ok))\n                    }",
       "replacement": "                    r.ok -> TextButton(onClick = {\n                        if (r.apkPath.isNotEmpty()) {\n                            runCatching {\n                                val uri = androidx.core.content.FileProvider.getUriForFile(context, \"${context.packageName}.fileprovider\", File(r.apkPath))\n                                context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW)\n                                    .setDataAndType(uri, \"application/vnd.android.package-archive\")\n                                    .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION))\n                            }.onFailure { actions.onToast(it.message ?: \"Не удалось открыть установщик\") }\n                        } else exportState.clear()\n                    }) { Text(if (r.apkPath.isNotEmpty()) \"Установить APK\" else locale.str(R.string.common_ok)) }"
+    },
+    {
+      "old": "                if (r.failure == \"move_failed\") {\n                    TextButton(onClick = { exportState.clear() }) { Text(locale.str(R.string.lib_apk_close)) }\n                }",
+      "replacement": "                if (r.ok && r.apkPath.isNotEmpty()) {\n                    TextButton(onClick = {\n                        runCatching {\n                            val uri = androidx.core.content.FileProvider.getUriForFile(context, \"${context.packageName}.fileprovider\", File(r.apkPath))\n                            context.startActivity(android.content.Intent.createChooser(\n                                android.content.Intent(android.content.Intent.ACTION_SEND)\n                                    .setType(\"application/vnd.android.package-archive\")\n                                    .putExtra(android.content.Intent.EXTRA_STREAM, uri)\n                                    .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION), \"Сохранить или поделиться APK\"))\n                        }.onFailure { actions.onToast(it.message ?: \"Не удалось открыть экспорт\") }\n                    }) { Text(\"Поделиться APK\") }\n                    TextButton(onClick = { exportState.clear() }) { Text(\"Закрыть\") }\n                } else if (r.failure == \"move_failed\") {\n                    TextButton(onClick = { exportState.clear() }) { Text(locale.str(R.string.lib_apk_close)) }\n                }"
+    },
+    {
+      "old": "locale.str(R.string.lib_apk_export_data,\n                            GameApkExport.sizeText(plan.packBytes), GameApkExport.sizeText(plan.romfsBytes))",
+      "replacement": "\"Данные порта: ${GameApkExport.sizeText(plan.packBytes)} • RomFS: ${GameApkExport.sizeText(plan.romfsBytes)}\""
+    },
+    {
+      "old": "        val saved = apkMetaStore.read(e.titleId)\n        apkPackage = saved?.packageName?.takeIf { it.isNotBlank() } ?: packageName",
+      "replacement": "        val saved = apkMetaStore.read(e.titleId)\n        apkPackage = saved?.packageName?.takeIf { it.isNotBlank() } ?: \"com.josywtf.port.game.t${e.titleId.lowercase()}\""
     }
   ],
   "nxnative/dm/android/overlay_layout.h": [

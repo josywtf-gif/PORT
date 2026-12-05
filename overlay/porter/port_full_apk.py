@@ -27,6 +27,10 @@ def tree(root, prefix="", allow_links=False):
                 boundary = parent.resolve()
                 break
     for folder, dirs, names in os.walk(root, followlinks=False):
+        if not prefix and Path(folder) == root:
+            dirs[:] = [d for d in dirs if d not in SKIP]
+            names = [n for n in names if n not in SKIP]
+        dirs.sort()
         for d in dirs:
             if (Path(folder) / d).is_symlink():
                 raise ValueError("Directory symlinks are not supported in APK exports")

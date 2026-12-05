@@ -16,7 +16,14 @@ public class GameActivity extends NativeActivity {
             final String[] labels=driver.isEmpty()?new String[]{"Системный Vulkan"}:new String[]{"Системный Vulkan",driver};
             new AlertDialog.Builder(this).setTitle("Vulkan — после перезапуска")
                 .setItems(labels,(d,which)->{
-                    getSharedPreferences("port-game",0).edit().putString("driver",which==0?"system":"bundled").apply();
+                    try {
+                        File target=new File(getFilesDir(),"port-driver-choice"), tmp=new File(getFilesDir(),"port-driver-choice.part");
+                        try(FileOutputStream out=new FileOutputStream(tmp)) { out.write((which==0?"system":"bundled").getBytes(StandardCharsets.UTF_8)); }
+                        java.nio.file.Files.move(tmp.toPath(),target.toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                    } catch(IOException e) {
+                        new AlertDialog.Builder(this).setMessage(e.getMessage()).setPositiveButton("OK",null).show();
+                        return;
+                    }
                     new AlertDialog.Builder(this).setMessage("Выбранный драйвер будет использован при следующем запуске игры.")
                         .setPositiveButton("OK",null).show();
                 }).setNegativeButton("Отмена",null).show();

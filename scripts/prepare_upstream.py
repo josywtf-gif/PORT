@@ -53,6 +53,7 @@ def main():
             shutil.copyfile(src, target)
     (dst / "port-debug.jks").write_bytes(base64.b64decode((ROOT / "signing/port-debug.jks.b64").read_text()))
     run("git", "add", "-A", cwd=dst)
+    run("git", "add", "-f", "port-debug.jks", cwd=dst)
     run("git", "-c", "user.name=PORT build", "-c", "user.email=port-build@example.invalid", "commit", "-m", "Apply PORT source patches", cwd=dst)
 
 if __name__ == "__main__":
