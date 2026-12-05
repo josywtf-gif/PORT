@@ -17,6 +17,7 @@ git add -f porter/port_bootstrap.dex
 git -c user.name="PORT build" -c user.email=port-build@example.invalid commit -m "Add game bootstrap DEX"
 python3 -m pip install -r requirements.txt
 python3 devtools/fetch_memory_model.py
+python3 "$root/tests/test_auto_profile.py" "$dest"
 python3 "$root/tests/test_full_apk.py" "$dest"
 bash packaging/android-apk/build_apk.sh debug --payload-ref HEAD --edge-ref HEAD
 cd android

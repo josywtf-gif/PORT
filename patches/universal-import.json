@@ -1,0 +1,42 @@
+{
+  "porter/phone_port.py": [
+    {
+      "old": "            if not o.experimental: raise BuildError(f'{what}: --experimental tries it anyway (profiles: `porter profiles`)')",
+      "replacement": "            if not (o.app or o.experimental): raise BuildError(f'{what}: --experimental tries it anyway (profiles: `porter profiles`)')\n            say(f'PORT: {what}; automatically generating a compatibility profile (launch not verified)')"
+    },
+    {
+      "old": "            if (d / 'game.tsv').is_file():\n                nsp.require_64bit(self.o.folder / f'{tid}_survey/extract/ExeFS', f'{tid}')   # a provisional profile an older porter wrote for a 32-bit game (issue #161)\n                say(f'no game profile for {tid}: reusing the provisional profile from the last run ({d}; delete it to survey again)')",
+      "replacement": "            from porter.port_auto_profile import survey_fingerprint, reusable_profile, record_profile\n            fingerprint = survey_fingerprint(self.fam, (Path(__file__), Path(nsp.__file__), Path(profile_guess.__file__)))\n            survey_exefs = self.work / f'{tid}_survey/extract/ExeFS'\n            if reusable_profile(d, survey_exefs, fingerprint):\n                nsp.require_64bit(survey_exefs, f'{tid}')\n                say(f'PORT: reusing matching generated profile for {tid}')"
+    },
+    {
+      "old": "                ups = [p for _, p in sorted(self.fam['updates'], key=lambda u: u[0] or 0)[-1:]]   # the survey reads the base game and the newest update",
+      "replacement": "                # A changed dump or analyzer invalidates only the generated profile, not saves or resources.\n                nsp.rmtree(d)\n                ups = [p for _, p in sorted(self.fam['updates'], key=lambda u: u[0] or 0)[-1:]]   # the survey reads the base game and the newest update"
+    },
+    {
+      "old": "                nsp.write_profile(d, self.app, facts)\n            self.provisional = True",
+      "replacement": "                nsp.write_profile(d, self.app, facts)\n                record_profile(d, fingerprint)\n            self.provisional = True"
+    },
+    {
+      "old": "info['reason'] = f'no game profile for {app:016X}: this game is not supported yet (an experimental port surveys it and guesses a profile; it may not start)'",
+      "replacement": "info['reason'] = f'PORT will automatically analyze {app:016X} and generate a profile. A successful launch is not yet verified.'"
+    },
+    {
+      "old": "info['reason'] = f'{g.get(\"name\", g.id)} has a game profile (iOS) but is not ported to Android yet (an experimental port tries it with that profile)'",
+      "replacement": "info['reason'] = f'PORT will automatically adapt the available profile for {g.get(\"name\", g.id)} to Android. Launch is not verified.'"
+    }
+  ],
+  "android/app/src/main/java/com/nx/android/feature/builds/BuildsScreen.kt": [
+    {
+      "old": "                ConfigRow(stringResource(R.string.builds_experimental), cfg.experimental) { cfg = cfg.copy(experimental = it); lib.setConfig(f, cfg) }",
+      "replacement": "                Hint(stringResource(R.string.port_auto_profile_hint), size = 11.sp)"
+    },
+    {
+      "old": "GameProfileStatus.UNSUPPORTED -> stringResource(R.string.builds_info_unsupported) to NxPalette.Brand",
+      "replacement": "GameProfileStatus.UNSUPPORTED -> stringResource(R.string.port_auto_profile) to NxPalette.Brand"
+    },
+    {
+      "old": "GameProfileStatus.IOS_ONLY -> stringResource(R.string.builds_info_ios_only) to NxPalette.Unbuilt",
+      "replacement": "GameProfileStatus.IOS_ONLY -> stringResource(R.string.port_auto_profile) to NxPalette.Unbuilt"
+    }
+  ]
+}

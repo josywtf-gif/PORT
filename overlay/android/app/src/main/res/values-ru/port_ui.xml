@@ -12,4 +12,6 @@
     <string name="port_not_built">Не скомпилирована</string>
     <string name="port_progress">Прогресс</string>
     <string name="port_details">Настройки</string>
+    <string name="port_auto_profile">Автоматический профиль</string>
+    <string name="port_auto_profile_hint">PORT самостоятельно анализирует неизвестные игры. Сгенерированный профиль не гарантирует запуск.</string>
 </resources>
