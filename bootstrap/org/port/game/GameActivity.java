@@ -170,6 +170,7 @@ public class GameActivity extends NativeActivity {
                     // Full runtime log, streamed; only a safety ceiling for abnormally large logs.
                     writeReportFile(zip,root,"log.txt",128L*1024*1024,m);
                     writeReportFile(zip,root,"port-warm-status",4096,m);
+                    writeReportFile(zip,root,"port-readiness.json",8L*1024*1024,m);
                     zip.putNextEntry(new java.util.zip.ZipEntry("summary.txt"));
                     zip.write(m.toString().getBytes(StandardCharsets.UTF_8)); zip.closeEntry();
                 }
