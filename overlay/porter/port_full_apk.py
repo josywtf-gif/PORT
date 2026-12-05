@@ -13,7 +13,8 @@ LIMIT = 1800 * 1024 * 1024  # conservative single-APK ceiling until installer/de
 CHUNK = 1024 * 1024
 ROOT_TOKEN = "@PORT_ROOT@"
 SKIP = {"saves", "save", "temp", "log.txt", "log.prev.txt", "host", "drivers",
-        "env.txt", "nx2a-data.json", "RomFS"}
+        "env.txt", "nx2a-data.json", "RomFS", "vk_compute_skip.txt",
+        "vk_compute_pipes.bin", "vk_pipeline_cache.bin", "vk_pipelines.bin"}
 
 def tree(root, prefix="", allow_links=False):
     root = Path(root)

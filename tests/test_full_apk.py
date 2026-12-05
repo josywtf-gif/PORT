@@ -16,6 +16,8 @@ with tempfile.TemporaryDirectory() as t:
     (data/"env.txt").write_text("DM_ROMFS=/old/device\nDM_LANG=en-US\n")
     (data/"nx2a-data.json").write_text(json.dumps({"title_id":"0100000000010000","package":"test.game","name":"Synthetic"}))
     (data/"saves").mkdir(); (data/"saves/private").write_text("not shipped")
+    for name in ("vk_compute_skip.txt","vk_compute_pipes.bin","vk_pipeline_cache.bin","vk_pipelines.bin"):
+        (data/name).write_bytes(b"device-specific runtime cache")
     shader=d/"valid.dmsv"
     shader.write_bytes(struct.pack("<4sIIQ6I",b"DMSV",1,1,1,0,44,4,48,20,0)+bytes(24))
     assert p.validate_shader_bundle(shader)==1
@@ -32,6 +34,7 @@ with tempfile.TemporaryDirectory() as t:
         assert b"@PORT_ROOT@/port-mod" in z.read("env.txt")
         assert b"/old/device" not in z.read("env.txt")
         assert "saves/private" not in z.namelist()
+        assert not any(name in z.namelist() for name in ("vk_compute_skip.txt","vk_compute_pipes.bin","vk_pipeline_cache.bin","vk_pipelines.bin"))
         assert sum(i.file_size for i in z.infolist())==size
     key=d/"key.json"; so=d/"libdmhost.so"; so.write_bytes(b"synthetic")
     base=d/"base.apk"; out=d/"complete.apk"

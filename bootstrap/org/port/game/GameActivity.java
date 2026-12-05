@@ -26,6 +26,42 @@ public class GameActivity extends NativeActivity {
             } catch(Exception e) { notice(e.getMessage()); }
         });
     }
+    private void copyGraphicsDiagnostics() {
+        new Thread(() -> {
+            try {
+                File log=new File(getExternalFilesDir(null),"port-payload/log.txt");
+                if(!log.isFile()) { runOnUiThread(()->notice("Журнал запуска пока отсутствует.")); return; }
+                ArrayList<String> initial=new ArrayList<>();
+                ArrayDeque<String> recent=new ArrayDeque<>();
+                int found=0;
+                try(BufferedReader r=new BufferedReader(new InputStreamReader(new FileInputStream(log),StandardCharsets.UTF_8))) {
+                    String line;
+                    while((line=r.readLine())!=null) {
+                        String lower=line.toLowerCase(Locale.ROOT);
+                        boolean important=lower.contains("[red]")||lower.contains("shader bundle")||
+                            lower.contains("compute warm-up")||lower.contains("compute pipelines made ahead")||
+                            lower.contains("compute dispatch pipeline ready")||lower.contains("compute pipeline failed")||
+                            lower.contains("missing shader")||lower.contains("no program")||
+                            lower.contains("pipeline cache")||lower.contains("[vk] gpu ")||
+                            lower.contains("[vk] driver ")||lower.contains("swapchain")||lower.contains("env.txt:")||
+                            lower.contains("vulkan driver")||lower.contains("crash")||lower.contains("device lost");
+                        if(!important) continue;
+                        found++;
+                        if(line.length()>600) line=line.substring(0,600);
+                        if(initial.size()<12) initial.add(line);
+                        else { if(recent.size()>=26) recent.removeFirst(); recent.addLast(line); }
+                    }
+                }
+                String report="PORT — диагностика графики ("+found+" строк)\n"+String.join("\n",initial)+
+                    "\n--- последние сообщения ---\n"+String.join("\n",recent);
+                runOnUiThread(()->{
+                    android.content.ClipboardManager clipboard=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
+                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("PORT graphics diagnostics",report));
+                    notice("Диагностика графики скопирована. Вставьте её в сообщение.");
+                });
+            } catch(Exception e) { runOnUiThread(()->notice(e.getMessage())); }
+        },"port-graphics-log").start();
+    }
     private String bundledDriver() {
         try(BufferedReader r=new BufferedReader(new InputStreamReader(getAssets().open("port-meta.txt"),StandardCharsets.UTF_8))) {
             r.readLine(); r.readLine(); String s=r.readLine(); return s==null?"":s;
@@ -48,12 +84,14 @@ public class GameActivity extends NativeActivity {
                 labels.add("Импортированный: "+DriverZip.label(imported)); values.add(imported);
             }
             labels.add("Импорт драйвера из ZIP…"); values.add("import");
+            labels.add("Скопировать диагностику графики"); values.add("graphics");
             labels.add("Скопировать журнал запуска"); values.add("log");
             new AlertDialog.Builder(this).setTitle("Vulkan — после перезапуска")
                 .setSingleChoiceItems(labels.toArray(new String[0]),Math.max(0,values.indexOf(choice)),(d,which)->{
                     d.dismiss();
                     String value=values.get(which);
-                    if("log".equals(value)) { sharePortRuntimeLog(); }
+                    if("graphics".equals(value)) { copyGraphicsDiagnostics(); }
+                    else if("log".equals(value)) { sharePortRuntimeLog(); }
                     else if("import".equals(value)) {
                         Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);
                         i.setType("*/*"); i.addCategory(Intent.CATEGORY_OPENABLE);

@@ -1,0 +1,16 @@
+{
+  "nxnative/dm/android/gfx_vk_exec_xfb.inc": [
+    {
+      "old": "    if (skip) VKLOG(\"compute pipelines made ahead: the shader %016llx is skipped (its build crashed the driver's compiler last time)\", (unsigned long long)skip);",
+      "replacement": "    if (skip) VKLOG(\"compute warm-up: previous build of shader %016llx did not clear its marker; skipping prewarm only, actual dispatch can still build it\", (unsigned long long)skip);"
+    },
+    {
+      "old": "        VkPipeline p = compute_build(cs, 0, 0); made++;",
+      "replacement": "        VkPipeline p = compute_build(cs, 0, 0);\n        compute_skip_set(0);   // a returned build (even a Vulkan error) is not an interrupted compiler\n        if (p != (void *)1) made++;"
+    },
+    {
+      "old": "        if (p != (void *)1) compute_record(cs->key);   // the game used this compute shader: the warm-up may build it ahead next time",
+      "replacement": "        if (p != (void *)1) {\n            static unsigned logged; if (logged++ < 24) VKLOG(\"compute dispatch pipeline ready: shader %016llx\", (unsigned long long)cs->key);\n            compute_record(cs->key);   // the game used this compute shader: the warm-up may build it ahead next time\n        }"
+    }
+  ]
+}

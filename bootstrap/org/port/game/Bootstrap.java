@@ -116,7 +116,14 @@ public class Bootstrap extends Activity {
         File env=new File(root,"env.txt");
         String choice=DriverZip.selected(this);
         String active=DriverZip.resolve(this,choice,meta[2]);
-        String value=text(new FileInputStream(env)).replaceAll("(?m)^DM_VK_DRIVER=.*\\R?", "");
+        String oldValue=text(new FileInputStream(env));
+        String oldDriver="";
+        for(String row:oldValue.split("\\R")) if(row.startsWith("DM_VK_DRIVER=")) oldDriver=row.substring("DM_VK_DRIVER=".length());
+        if(!active.equals(oldDriver)) {
+            // A previous compiler interruption on another driver is not evidence against this one.
+            Files.deleteIfExists(new File(root,"vk_compute_skip.txt").toPath());
+        }
+        String value=oldValue.replaceAll("(?m)^DM_VK_DRIVER=.*\\R?", "");
         if(!active.isEmpty()) value+="\nDM_VK_DRIVER="+active+"\n";
         DriverZip.prune(this,active);
         File temp=new File(root,"env.txt.port-new");
