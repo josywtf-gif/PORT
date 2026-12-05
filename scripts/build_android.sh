@@ -19,6 +19,7 @@ python3 -m pip install -r requirements.txt
 python3 devtools/fetch_memory_model.py
 python3 "$root/tests/test_auto_profile.py" "$dest"
 python3 "$root/tests/test_full_apk.py" "$dest"
+python3 "$root/tests/test_export_profile.py" "$dest"
 bash packaging/android-apk/build_apk.sh debug --payload-ref HEAD --edge-ref HEAD
 cd android
 ./gradlew :app:testDebugUnitTest --tests 'com.nx.android.data.ModsTest' --console=plain

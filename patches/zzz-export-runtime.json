@@ -1,0 +1,60 @@
+{
+  "android/app/src/main/java/com/nx/android/MainActivity.kt": [
+    {
+      "old": "        // 全屏沉浸：内容铺满整块屏幕，系统栏隐藏（下滑临时呼出）\n        WindowCompat.setDecorFitsSystemWindows(window, false)\n        WindowCompat.getInsetsController(window, window.decorView).apply {\n            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE\n            hide(WindowInsetsCompat.Type.systemBars())\n        }",
+      "replacement": "        // PORT is a portrait compilation utility, not an immersive player.\n        window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN)\n        WindowCompat.setDecorFitsSystemWindows(window, true)\n        window.statusBarColor = 0xFF101513.toInt()\n        window.navigationBarColor = 0xFF101513.toInt()\n        WindowCompat.getInsetsController(window, window.decorView).apply {\n            isAppearanceLightStatusBars = false\n            isAppearanceLightNavigationBars = false\n            show(WindowInsetsCompat.Type.systemBars())\n        }"
+    }
+  ],
+  "porter/export_apk.py": [
+    {
+      "old": "def with_profile(tid: str):\n    \"\"\"The player's imported profile of a game, copied into the tree's dm/games for the tools that look there (the\n    host's profile header, the rewriter's patches). The copy goes when the caller is done with it.\"\"\"\n    return profiles_layer.copy_to_games(tid)",
+      "replacement": "def with_profile(tid: str, data: Path):\n    \"\"\"Prefer the actual build's bundled profile, including experimental and derived profiles.\"\"\"\n    from porter.port_export_profile import profile_scope\n    return profile_scope(data, tid, profiles_layer.copy_to_games)"
+    },
+    {
+      "old": "        tail = (r.stderr.strip() or r.stdout.strip()).splitlines()\n        raise BuildError('the host did not build: ' + (tail[-1] if tail else 'no output'))",
+      "replacement": "        from porter.port_export_profile import host_error_detail\n        raise BuildError('the host did not build: ' + host_error_detail(r.stderr, r.stdout))"
+    },
+    {
+      "old": "    copied = with_profile(tid)   # the profile the tools look for is in the tree's dm/games while the build runs\n    try:",
+      "replacement": "    with with_profile(tid, data):"
+    },
+    {
+      "old": "    finally:\n        if copied: shutil.rmtree(copied, ignore_errors=True)   # the copy of the imported profile goes when the host is built\n    say(",
+      "replacement": "    say("
+    }
+  ],
+  "nxnative/dm/android/overlay_layout.h": [
+    {
+      "old": "OVM_ZONE, OVM_PORT_DRIVER, OVM_RESUME,",
+      "replacement": "OVM_ZONE, OVM_PORT_DRIVER, OVM_PORT_FPS_TARGET, OVM_RESUME,"
+    },
+    {
+      "old": "{OVM_FPS, OVM_MODE, OVM_PIN, OVM_OC, OVM_MOTION, OVM_EXPORT, OVM_IMPORT, -1, -1, -1, -1},",
+      "replacement": "{OVM_FPS, OVM_MODE, OVM_PIN, OVM_PORT_FPS_TARGET, OVM_OC, OVM_MOTION, OVM_EXPORT, OVM_IMPORT, -1, -1, -1},"
+    }
+  ],
+  "nxnative/dm/android/front_android.c": [
+    {
+      "old": "static void settings_load(void) {",
+      "replacement": "int dm_port_fps_target(void) { return atomic_load(&g_set_fps_tgt); }\nstatic void settings_load(void) {"
+    },
+    {
+      "old": "    else if (item == OVM_OC) {",
+      "replacement": "    else if (item == OVM_PORT_FPS_TARGET) {\n        // The game's internal limiter is initialized at boot. Persist the next choice;\n        // do not mutate a running game's timing or pretend the change is live.\n        int v = atomic_load(&g_set_fps_tgt);\n        atomic_store(&g_set_fps_tgt, v == 0 ? 30 : v == 30 ? 60 : 0);\n        atomic_fetch_add(&g_fps_ver, 1); settings_save();\n    }\n    else if (item == OVM_OC) {"
+    }
+  ],
+  "nxnative/dm/android/gfx_vk_present.c": [
+    {
+      "old": "static const char *ovm_label(int it) {",
+      "replacement": "__attribute__((weak)) int dm_port_fps_target(void) { return 0; }\nstatic const char *ovm_label(int it) {"
+    },
+    {
+      "old": "    case OVM_PIN: return TR(\"Frame rate step\", \"帧率档位\");",
+      "replacement": "    case OVM_PIN: return TR(\"Frame rate step\", \"帧率档位\");\n    case OVM_PORT_FPS_TARGET: return \"Game FPS (restart)\";"
+    },
+    {
+      "old": "    case OVM_PORT_DRIVER: return getenv(\"PORT_STANDALONE\") ? \"Select / restart\" : \"In library\";",
+      "replacement": "    case OVM_PORT_DRIVER: return getenv(\"PORT_STANDALONE\") ? \"Select / restart\" : \"In library\";\n    case OVM_PORT_FPS_TARGET: { int fps = dm_port_fps_target(); return fps == 30 ? \"30\" : fps == 60 ? \"60\" : \"Default\"; }"
+    }
+  ]
+}
