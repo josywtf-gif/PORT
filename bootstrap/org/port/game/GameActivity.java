@@ -9,7 +9,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.*;
 
 public class GameActivity extends NativeActivity {
-    private static final int PICK_DRIVER=4132;
+    private static final int PICK_DRIVER=4132, SAVE_DIAGNOSTICS=4133;
+    private final java.util.concurrent.atomic.AtomicBoolean reportBusy=new java.util.concurrent.atomic.AtomicBoolean();
     private static RandomAccessFile processLock;
     private static java.nio.channels.FileLock heldLock;
 
@@ -119,6 +120,93 @@ public class GameActivity extends NativeActivity {
             } catch(Exception e) { notice(e.getMessage()); }
         });
     }
+    private void saveDiagnostics() {
+        Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        i.setType("application/zip"); i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.putExtra(Intent.EXTRA_TITLE,"PORT-runtime-"+getPackageName()+"-"+System.currentTimeMillis()+".zip");
+        try { startActivityForResult(i,SAVE_DIAGNOSTICS); } catch(Exception e) { notice(e.getMessage()); }
+    }
+    private static void writeReportFile(java.util.zip.ZipOutputStream zip, File root, String name, long limit,
+                                        StringBuilder manifest) throws IOException {
+        File f=new File(root,name);
+        if(!f.isFile() || !f.getCanonicalFile().equals(f.getAbsoluteFile())) {
+            manifest.append(name).append(": absent or not a regular local file\n"); return;
+        }
+        try(RandomAccessFile in=new RandomAccessFile(f,"r")) {
+            long length=in.length(), count=Math.min(length,limit);
+            // Snapshot the initial length; do not chase a log that is growing during the export.
+            zip.putNextEntry(new java.util.zip.ZipEntry(name));
+            byte[] buf=new byte[65536]; long remain=count;
+            while(remain>0) {
+                int n=in.read(buf,0,(int)Math.min(remain,buf.length));
+                if(n<0) break;
+                zip.write(buf,0,n); remain-=n;
+            }
+            zip.closeEntry();
+            manifest.append(name).append(": ").append(count-remain).append("/").append(length).append(" bytes");
+            if(remain!=0 || length>limit) manifest.append(" (partial)");
+            manifest.append("\n");
+        }
+    }
+    private void exportDiagnostics(android.net.Uri uri) {
+        if(!reportBusy.compareAndSet(false,true)) { notice("Отчёт уже сохраняется"); return; }
+        Toast.makeText(this,"Сохранение диагностики…",Toast.LENGTH_SHORT).show();
+        new Thread(()->{
+            File temp=null;
+            try {
+                File root=payload();
+                temp=File.createTempFile("runtime-report-", ".zip", getCacheDir());
+                try(java.util.zip.ZipOutputStream zip=new java.util.zip.ZipOutputStream(new BufferedOutputStream(new FileOutputStream(temp)))) {
+                    StringBuilder m=new StringBuilder("PORT runtime diagnostics schema 1\n");
+                    m.append("package=").append(getPackageName()).append("\nAndroid API=").append(android.os.Build.VERSION.SDK_INT)
+                        .append("\nmodel=").append(android.os.Build.MODEL).append("\n");
+                    m.append("graphics_mode=").append(graphicsMode()).append("\n");
+                    try { m.append("driver_selection=").append(DriverZip.selected(this)).append("\n"); } catch(IOException ignored) {}
+                    android.app.ActivityManager am=(android.app.ActivityManager)getSystemService(ACTIVITY_SERVICE);
+                    android.app.ActivityManager.MemoryInfo mem=new android.app.ActivityManager.MemoryInfo(); am.getMemoryInfo(mem);
+                    m.append("ram_total=").append(mem.totalMem).append("\nram_available=").append(mem.availMem).append("\n");
+                    m.append("shader_bundle_bytes=").append(new File(root,"shaders.dmsv").length()).append("\n");
+                    m.append("pipeline_cache_bytes=").append(new File(root,"vk_pipeline_cache.bin").length()).append("\n");
+                    // Full runtime log, streamed; only a safety ceiling for abnormally large logs.
+                    writeReportFile(zip,root,"log.txt",128L*1024*1024,m);
+                    writeReportFile(zip,root,"port-warm-status",4096,m);
+                    zip.putNextEntry(new java.util.zip.ZipEntry("summary.txt"));
+                    zip.write(m.toString().getBytes(StandardCharsets.UTF_8)); zip.closeEntry();
+                }
+                try(OutputStream out=getContentResolver().openOutputStream(uri,"wt")) {
+                    if(out==null) throw new IOException("Не удалось открыть выбранный файл");
+                    try(InputStream in=new BufferedInputStream(new FileInputStream(temp))) {
+                        byte[] b=new byte[65536]; int n; while((n=in.read(b))!=-1) out.write(b,0,n);
+                    }
+                }
+                runOnUiThread(()->notice("Диагностический ZIP сохранён. Перед отправкой можно проверить содержимое журнала."));
+            } catch(Exception e) { runOnUiThread(()->notice("Ошибка сохранения ZIP: "+e.getMessage())); }
+            finally { if(temp!=null) temp.delete(); reportBusy.set(false); }
+        },"port-runtime-report").start();
+    }
+    private int graphicsMode() {
+        try(InputStream in=new FileInputStream(new File(payload(),"port-graphics-mode"))) {
+            int c=in.read(); return c>='1'&&c<='3'?c-'0':0;
+        } catch(IOException ignored) { return 0; }
+    }
+    private void openGraphicsModes() {
+        String[] labels={"Обычный режим","Синхронная компиляция pipeline","Без переиспользования графического состояния","Оба режима совместимости"};
+        new AlertDialog.Builder(this).setTitle("Диагностика чёрного экрана")
+            .setSingleChoiceItems(labels,graphicsMode(),(d,which)->{
+                d.dismiss();
+                new AlertDialog.Builder(this).setTitle(labels[which])
+                    .setMessage("Игра перезапустится без смены драйвера. Режимы совместимости могут снизить FPS; они нужны для поиска причины отсутствующей сцены. Сохраните игровой прогресс.")
+                    .setNegativeButton("Отмена",null).setPositiveButton("Применить",(dd,w)->{
+                        try {
+                            File target=new File(payload(),"port-graphics-mode"), tmp=new File(payload(),"port-graphics-mode.part");
+                            java.nio.file.Files.write(tmp.toPath(),Integer.toString(which).getBytes(StandardCharsets.UTF_8));
+                            java.nio.file.Files.move(tmp.toPath(),target.toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                            Intent i=new Intent(this,Bootstrap.class); i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                            startActivity(i); finish();
+                        } catch(Exception e) { notice(e.getMessage()); }
+                    }).show();
+            }).setNegativeButton("Отмена",null).show();
+    }
     private void copyGraphicsDiagnostics() {
         new Thread(() -> {
             try {
@@ -137,7 +225,8 @@ public class GameActivity extends NativeActivity {
                             lower.contains("missing shader")||lower.contains("no program")||
                             lower.contains("pipeline cache")||lower.contains("[vk] gpu ")||
                             lower.contains("[vk] driver ")||lower.contains("swapchain")||lower.contains("env.txt:")||
-                            lower.contains("vulkan driver")||lower.contains("crash")||lower.contains("device lost");
+                            lower.contains("vulkan driver")||lower.contains("crash")||lower.contains("device lost")||lower.contains("port draw_")||
+                            lower.contains("port dummy_texture")||lower.contains("port graphics mode");
                         if(!important) continue;
                         found++;
                         if(line.length()>600) line=line.substring(0,600);
@@ -178,13 +267,17 @@ public class GameActivity extends NativeActivity {
                 labels.add("Импортированный: "+DriverZip.label(imported)); values.add(imported);
             }
             labels.add("Импорт драйвера из ZIP…"); values.add("import");
+            labels.add("Режим совместимости графики"); values.add("compat");
+            labels.add("Сохранить полный диагностический ZIP"); values.add("report");
             labels.add("Скопировать диагностику графики"); values.add("graphics");
             labels.add("Скопировать журнал запуска"); values.add("log");
             new AlertDialog.Builder(this).setTitle("Vulkan-драйвер")
                 .setSingleChoiceItems(labels.toArray(new String[0]),Math.max(0,values.indexOf(choice)),(d,which)->{
                     d.dismiss();
                     String value=values.get(which);
-                    if("graphics".equals(value)) { copyGraphicsDiagnostics(); }
+                    if("compat".equals(value)) { openGraphicsModes(); }
+                    else if("report".equals(value)) { saveDiagnostics(); }
+                    else if("graphics".equals(value)) { copyGraphicsDiagnostics(); }
                     else if("log".equals(value)) { sharePortRuntimeLog(); }
                     else if("import".equals(value)) {
                         Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);
@@ -199,6 +292,7 @@ public class GameActivity extends NativeActivity {
     @Override protected void onActivityResult(int request,int result,Intent data) {
         super.onActivityResult(request,result,data);
         if(result!=RESULT_OK||data==null||data.getData()==null) return;
+        if(request==SAVE_DIAGNOSTICS) { exportDiagnostics(data.getData()); return; }
         if(request!=PICK_DRIVER) return;
         final android.net.Uri uri=data.getData();
         new AlertDialog.Builder(this).setTitle("Импорт Vulkan")
