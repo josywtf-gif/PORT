@@ -8,7 +8,7 @@
   "porter/phone_port.py": [
     {
       "old": "'shader_vk.py', 'dmsv.py', 'shader_products.py',",
-      "replacement": "'shader_vk.py', 'dmsv.py', 'shader_products.py', 'port_shader_inventory.py',"
+      "replacement": "'shader_vk.py', 'dmsv.py', 'shader_products.py', 'port_shader_inventory.py', 'port_shader_cache.py',"
     },
     {
       "old": "        man = datapack.build(dst, profile=self.ap, version=self.pkg_ver, display=self.display, patched=self.patched, romfs=romfs, romfs_at=romfs_at, shaders=self.dmsv,",
@@ -18,7 +18,7 @@
   "porter/pipeline.py": [
     {
       "old": "'shader_vk.py', 'dmsv.py', 'shader_products.py',",
-      "replacement": "'shader_vk.py', 'dmsv.py', 'shader_products.py', 'port_shader_inventory.py',"
+      "replacement": "'shader_vk.py', 'dmsv.py', 'shader_products.py', 'port_shader_inventory.py', 'port_shader_cache.py',"
     }
   ],
   "porter/export_apk.py": [

@@ -9,3 +9,7 @@ References examined: shirai91/nx2android docs/SHADER_BUNDLE_VALIDATION.md (DMSV 
 ## Automatic build-time startup discovery
 
 For untested or derived NVN profiles on Android, PORT builds the existing null-renderer host and starts the rewritten game for up to 35 seconds in an isolated temporary directory (no player saves, no window). The native SetShaders callback writes bounded DMSC records while their guest code is still available. PORT hashes the captured contents and adds only additional keys before offline Vulkan translation. At most 8192 files / 256 MiB are captured in a run. A headless crash or failure is reported and static compilation continues. This is a startup sample, not a proof of whole-game coverage: the null renderer cannot reproduce actual GPU-dependent gameplay and cannot discover arbitrary later stages. It does not change installed game rendering.
+
+## Offline compiler upgrades
+
+Additional NSO modules and bounded nested ZIP/gzip containers are scanned. The raw translator results are cached by complete job options, code digest and translator/toolchain identity, including integer-input and geometry retries; final lowering/reflection and semantic validation still execute. Each final module is checked with spirv-val for Vulkan 1.1. PORT ships the ARM64 Debian validator. Known invalid modules prevent standalone export. No new runtime compiler or game menus.
