@@ -11,6 +11,26 @@ import java.util.*;
 public class GameActivity extends NativeActivity {
     private static final int PICK_DRIVER=4132, SAVE_DIAGNOSTICS=4133, EXPORT_SHADERS=4134;
     private final java.util.concurrent.atomic.AtomicBoolean reportBusy=new java.util.concurrent.atomic.AtomicBoolean();
+    private final android.os.Handler captureHandler=new android.os.Handler(android.os.Looper.getMainLooper());
+    private String lastPublishedCapture="";
+    private boolean captureForeground;
+    private final Runnable captureTick=new Runnable() {
+        @Override public void run() {
+            if(!captureForeground || isFinishing() || isDestroyed()) return;
+            publishCapturedShaders();
+            captureHandler.postDelayed(this,30000);
+        }
+    };
+    @Override protected void onResume() {
+        super.onResume(); captureForeground=true;
+        captureHandler.removeCallbacks(captureTick);
+        captureHandler.postDelayed(captureTick,5000);
+    }
+    @Override protected void onPause() {
+        captureForeground=false; captureHandler.removeCallbacks(captureTick);
+        publishCapturedShaders();
+        super.onPause();
+    }
     private static RandomAccessFile processLock;
     private static java.nio.channels.FileLock heldLock;
 
@@ -180,6 +200,83 @@ public class GameActivity extends NativeActivity {
             } catch(Exception e) { runOnUiThread(()->notice("Ошибка восстановления шейдеров: "+e.getMessage())); }
             finally { if(temp!=null) temp.delete(); reportBusy.set(false); }
         },"port-shader-recovery").start();
+    }
+    // Android 10+: publish only content-addressed captures via MediaStore, not the entire game.
+    // No storage permission or ADB in the standalone APK. PORT reads the shared recovery folder.
+    private void publishCapturedShaders() {
+        if(android.os.Build.VERSION.SDK_INT<29 || !reportBusy.compareAndSet(false,true)) return;
+        new Thread(()->{
+            File temp=null; android.net.Uri pending=null;
+            try {
+                String id=captureTitle();
+                File[] files=new File(payload(),"captured_shaders").listFiles((d,n)->n.matches("[0-9a-f]{16}\\.bin"));
+                if(files==null || files.length==0 || files.length>8192) return;
+                Arrays.sort(files);
+                java.security.MessageDigest setHash=java.security.MessageDigest.getInstance("SHA-256");
+                for(File f:files) setHash.update((f.getName()+":"+f.length()+":"+f.lastModified()+"\n").getBytes(StandardCharsets.US_ASCII));
+                StringBuilder hex=new StringBuilder(); for(byte b:setHash.digest()) hex.append(String.format(Locale.ROOT,"%02x",b&255));
+                String fingerprint=hex.toString();
+                if(fingerprint.equals(lastPublishedCapture)) return;
+                String name="PORT-shaders-"+id+"-"+fingerprint.substring(0,16)+".zip";
+                String folder=android.os.Environment.DIRECTORY_DOWNLOADS+"/PORT/"+id+"/";
+                android.content.ContentResolver resolver=getContentResolver();
+                android.net.Uri collection=android.provider.MediaStore.Downloads.getContentUri(android.provider.MediaStore.VOLUME_EXTERNAL_PRIMARY);
+                String selection=android.provider.MediaStore.MediaColumns.RELATIVE_PATH+"=? AND "+android.provider.MediaStore.MediaColumns.DISPLAY_NAME+"=? AND "+android.provider.MediaStore.MediaColumns.IS_PENDING+"=0";
+                try(android.database.Cursor c=resolver.query(collection,new String[]{"_id"},selection,new String[]{folder,name},null)) {
+                    if(c!=null && c.moveToFirst()) { lastPublishedCapture=fingerprint; return; }
+                }
+                temp=File.createTempFile("port-auto-captures-", ".zip", getCacheDir());
+                int valid=0; long total=0;
+                try(java.util.zip.ZipOutputStream z=new java.util.zip.ZipOutputStream(new BufferedOutputStream(new FileOutputStream(temp)))) {
+                    z.putNextEntry(new java.util.zip.ZipEntry("title-id.txt")); z.write(id.getBytes(StandardCharsets.US_ASCII)); z.closeEntry();
+                    for(File f:files) {
+                        long length=f.length();
+                        if(!f.isFile() || !f.getCanonicalFile().equals(f.getAbsoluteFile()) || length<16 || length>16L*1024*1024 || length>256L*1024*1024-total) continue;
+                        byte[] bytes=new byte[(int)length];
+                        try(DataInputStream in=new DataInputStream(new FileInputStream(f))) { in.readFully(bytes); if(in.read()!=-1) continue; }
+                        catch(IOException ignored) { continue; }
+                        java.nio.ByteBuffer b=java.nio.ByteBuffer.wrap(bytes).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+                        int magic=b.getInt(), ctl=b.getInt(), code=b.getInt();
+                        if(magic!=0x43534d44 || ctl<0x760 || ctl>0x880 || code<=0 || 12L+ctl+code!=length || b.getInt()!=0x98761234) continue;
+                        java.security.MessageDigest md=java.security.MessageDigest.getInstance("SHA-256"); md.update(bytes,12,bytes.length-12);
+                        StringBuilder key=new StringBuilder(); byte[] digest=md.digest();
+                        for(int k=0;k<8;k++) key.append(String.format(Locale.ROOT,"%02x",digest[k]&255));
+                        if(!f.getName().equals(key+".bin")) continue;
+                        z.putNextEntry(new java.util.zip.ZipEntry(f.getName())); z.write(bytes); z.closeEntry();
+                        valid++; total+=length;
+                    }
+                }
+                if(valid==0) return;
+                android.content.ContentValues values=new android.content.ContentValues();
+                values.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME,name);
+                values.put(android.provider.MediaStore.MediaColumns.MIME_TYPE,"application/zip");
+                values.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH,folder);
+                values.put(android.provider.MediaStore.MediaColumns.IS_PENDING,1);
+                pending=resolver.insert(collection,values);
+                if(pending==null) throw new IOException("MediaStore insert failed");
+                try(OutputStream out=resolver.openOutputStream(pending,"w"); InputStream in=new FileInputStream(temp)) {
+                    if(out==null) throw new IOException("MediaStore stream failed");
+                    byte[] buf=new byte[65536]; int n; while((n=in.read(buf))!=-1) out.write(buf,0,n);
+                }
+                android.content.ContentValues done=new android.content.ContentValues();
+                done.put(android.provider.MediaStore.MediaColumns.IS_PENDING,0);
+                if(resolver.update(pending,done,null,null)!=1) throw new IOException("MediaStore publish failed");
+                android.net.Uri published=pending; pending=null; lastPublishedCapture=fingerprint;
+                // Keep the new complete snapshot and remove only this app's previous snapshots.
+                String previous=android.provider.MediaStore.MediaColumns.RELATIVE_PATH+"=? AND "+android.provider.MediaStore.MediaColumns.DISPLAY_NAME+" LIKE ?";
+                try(android.database.Cursor c=resolver.query(collection,new String[]{"_id"},previous,new String[]{folder,"PORT-shaders-"+id+"-%"},null)) {
+                    while(c!=null && c.moveToNext()) {
+                        android.net.Uri old=android.content.ContentUris.withAppendedId(collection,c.getLong(0));
+                        if(!old.equals(published)) try { resolver.delete(old,null,null); } catch(SecurityException ignored) {}
+                    }
+                }
+                android.util.Log.i("PORT","Published "+valid+" captured shaders for "+id);
+            } catch(Exception e) { android.util.Log.w("PORT","Automatic shader exchange unavailable",e); }
+            finally {
+                if(pending!=null) try { getContentResolver().delete(pending,null,null); } catch(Exception ignored) {}
+                if(temp!=null) temp.delete(); reportBusy.set(false);
+            }
+        },"port-auto-shader-exchange").start();
     }
     private void saveDiagnostics() {
         Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);
