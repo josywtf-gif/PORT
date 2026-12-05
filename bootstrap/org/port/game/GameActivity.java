@@ -26,8 +26,10 @@ public class GameActivity extends NativeActivity {
             ArrayList<String> labels=new ArrayList<>(), values=new ArrayList<>();
             labels.add("Системный Vulkan"); values.add("system");
             if(!bundled.isEmpty()) { labels.add("Встроенный: "+bundled); values.add("bundled"); }
-            if(choice.startsWith("import:")&&!DriverZip.resolve(this,choice,bundled).isEmpty()) {
-                labels.add("Импортированный: "+DriverZip.label(choice)); values.add(choice);
+            String imported=choice.startsWith("import:")?choice:"";
+            if(imported.isEmpty()) try { imported=DriverZip.lastImported(this); } catch(IOException ignored) {}
+            if(!imported.isEmpty()&&!DriverZip.resolve(this,imported,bundled).isEmpty()) {
+                labels.add("Импортированный: "+DriverZip.label(imported)); values.add(imported);
             }
             labels.add("Импорт драйвера из ZIP…"); values.add("import");
             new AlertDialog.Builder(this).setTitle("Vulkan — после перезапуска")

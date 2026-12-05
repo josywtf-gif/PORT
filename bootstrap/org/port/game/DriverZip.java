@@ -16,6 +16,11 @@ final class DriverZip {
     private static final String PREFIX = "import:";
     private static final String LIB = "[A-Za-z0-9_.-]+[.]so";
     static File choice(Context c) { return new File(c.getFilesDir(), "port-driver-choice"); }
+    static File last(Context c) { return new File(c.getFilesDir(), "port-driver-last-import"); }
+    static String lastImported(Context c) throws IOException {
+        File f=last(c);
+        return f.isFile()?new String(Files.readAllBytes(f.toPath()),StandardCharsets.UTF_8).trim():"";
+    }
     static File root(Context c) { return new File(c.getFilesDir(), "port-drivers"); }
     static String selected(Context c) throws IOException {
         File f=choice(c);
@@ -55,7 +60,7 @@ final class DriverZip {
                 while((e=zip.getNextEntry())!=null) {
                     if(++entries>1024) throw new IOException("Too many ZIP entries");
                     String name=e.getName();
-                    if(name.startsWith("/")||name.contains("\\")||name.contains("\u0000")) throw new IOException("Unsafe ZIP path");
+                    if(name.startsWith("/")||name.contains("\\")||name.indexOf(0)>=0) throw new IOException("Unsafe ZIP path");
                     for(String part:name.split("/")) if(part.equals("..")) throw new IOException("Unsafe ZIP path");
                     if(e.isDirectory()) continue;
                     String leaf=name.substring(name.lastIndexOf('/')+1);
@@ -90,6 +95,7 @@ final class DriverZip {
             // Keep the entire private set together for dependent libraries. Android loads it only after restart.
             for(File f:libs.values()) if(!f.setReadOnly()) throw new IOException("Cannot protect imported library");
             String choice=PREFIX+dir.getName()+"/"+lib;
+            Files.write(last(c).toPath(),choice.getBytes(StandardCharsets.UTF_8));
             select(c,choice); ok=true; return lib;
         } finally {
             if(!ok) { File[] files=dir.listFiles(); if(files!=null) for(File f:files) f.delete(); dir.delete(); }
@@ -103,9 +109,12 @@ final class DriverZip {
             throw new IOException("Not an ARM64 ELF shared library: "+f.getName());
     }
     static void prune(Context c, String active) {
+        String keep="";
+        try { keep=resolve(c,lastImported(c),""); } catch(IOException ignored) {}
         File[] dirs=root(c).listFiles(); if(dirs==null) return;
         for(File d:dirs) {
-            if(active.startsWith(d.getAbsolutePath()+File.separator)) continue;
+            String prefix=d.getAbsolutePath()+File.separator;
+            if(active.startsWith(prefix)||keep.startsWith(prefix)) continue;
             File[] files=d.listFiles(); if(files!=null) for(File f:files) f.delete();
             d.delete();
         }
