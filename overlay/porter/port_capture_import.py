@@ -10,11 +10,11 @@ MAX_FILE = 16 * 1024**2
 MAX_TOTAL = 256 * 1024**2
 MAX_COUNT = 8192
 
-def import_captures(folder, title, destination):
+def import_archive(archive, title, destination):
     title = str(title).upper()
     if not re.fullmatch(r"[0-9A-F]{16}", title):
         raise ValueError("Invalid title ID")
-    archive = Path(folder) / f"PORT-shaders-{title}.zip"
+    archive = Path(archive)
     if not archive.is_file():
         return 0
     destination = Path(destination)
@@ -52,3 +52,30 @@ def import_captures(folder, title, destination):
                 temp.unlink(missing_ok=True)
             count += 1
         return count
+
+def shared_archives(title):
+    """The standalone game's public recovery files; no ADB, no game-directory access."""
+    title = str(title).upper()
+    if not re.fullmatch(r"[0-9A-F]{16}", title):
+        raise ValueError("Invalid title ID")
+    root = Path(os.environ.get("PORT_SHARED_RECOVERY", "/storage/emulated/0/Download/PORT")) / title
+    if not root.is_dir():
+        return []
+    archives = sorted(p for p in root.iterdir()
+                      if p.is_file() and not p.is_symlink() and
+                      re.fullmatch(r"PORT-shaders-" + title + r"-[0-9a-f]{16}(?: \\(\\d+\\))?\\.zip", p.name))
+    # A game normally keeps only its latest complete snapshot. Bound stale copies.
+    if len(archives) > 16 or sum(p.stat().st_size for p in archives) > 512*1024**2:
+        raise ValueError("Too many shared recovery archives; remove stale duplicates")
+    return archives
+
+def import_captures(folder, title, destination):
+    title = str(title).upper()
+    if not re.fullmatch(r"[0-9A-F]{16}", title):
+        raise ValueError("Invalid title ID")
+    legacy = Path(folder) / f"PORT-shaders-{title}.zip"
+    archives = ([legacy] if legacy.is_file() else []) + shared_archives(title)
+    count = 0
+    for archive in archives:
+        count += import_archive(archive, title, destination)
+    return count
