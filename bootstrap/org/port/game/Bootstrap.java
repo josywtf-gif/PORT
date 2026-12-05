@@ -113,10 +113,11 @@ public class Bootstrap extends Activity {
         }
         // Driver choice is stored separately so updates preserve it. Apply only at startup.
         File env=new File(root,"env.txt");
-        File selection=new File(getFilesDir(),"port-driver-choice");
-        String choice=selection.isFile()?text(new FileInputStream(selection)).trim():"bundled";
+        String choice=DriverZip.selected(this);
+        String active=DriverZip.resolve(this,choice,meta[2]);
         String value=text(new FileInputStream(env)).replaceAll("(?m)^DM_VK_DRIVER=.*\\R?", "");
-        if("bundled".equals(choice) && !meta[2].isEmpty()) value+="\nDM_VK_DRIVER="+meta[2]+"\n";
+        if(!active.isEmpty()) value+="\nDM_VK_DRIVER="+active+"\n";
+        DriverZip.prune(this,active);
         File temp=new File(root,"env.txt.port-new");
         Files.write(temp.toPath(),value.getBytes(StandardCharsets.UTF_8));
         Files.move(temp.toPath(),env.toPath(),StandardCopyOption.REPLACE_EXISTING);

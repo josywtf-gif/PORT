@@ -2,31 +2,63 @@ package org.port.game;
 
 import android.app.NativeActivity;
 import android.app.AlertDialog;
+import android.content.Intent;
+import android.widget.Toast;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
+import java.util.*;
 
-/** Called by the shared native pause overlay. Vulkan is initialized once per game process. */
 public class GameActivity extends NativeActivity {
+    private static final int PICK_DRIVER=4132;
+    private String bundledDriver() {
+        try(BufferedReader r=new BufferedReader(new InputStreamReader(getAssets().open("port-meta.txt"),StandardCharsets.UTF_8))) {
+            r.readLine(); r.readLine(); String s=r.readLine(); return s==null?"":s;
+        } catch(IOException e) { return ""; }
+    }
+    private void notice(String message) {
+        if(!isFinishing()) new AlertDialog.Builder(this).setMessage(message).setPositiveButton("OK",null).show();
+    }
     public void openPortDriverMenu() {
         runOnUiThread(() -> {
-            String driver="";
-            try(BufferedReader r=new BufferedReader(new InputStreamReader(getAssets().open("port-meta.txt"),StandardCharsets.UTF_8))) {
-                r.readLine(); r.readLine(); String s=r.readLine(); if(s!=null) driver=s;
-            } catch(IOException e) {}
-            final String[] labels=driver.isEmpty()?new String[]{"Системный Vulkan"}:new String[]{"Системный Vulkan",driver};
+            String choice="bundled";
+            try { choice=DriverZip.selected(this); } catch(IOException ignored) {}
+            final String bundled=bundledDriver();
+            ArrayList<String> labels=new ArrayList<>(), values=new ArrayList<>();
+            labels.add("Системный Vulkan"); values.add("system");
+            if(!bundled.isEmpty()) { labels.add("Встроенный: "+bundled); values.add("bundled"); }
+            if(choice.startsWith("import:")&&!DriverZip.resolve(this,choice,bundled).isEmpty()) {
+                labels.add("Импортированный: "+DriverZip.label(choice)); values.add(choice);
+            }
+            labels.add("Импорт драйвера из ZIP…"); values.add("import");
             new AlertDialog.Builder(this).setTitle("Vulkan — после перезапуска")
-                .setItems(labels,(d,which)->{
-                    try {
-                        File target=new File(getFilesDir(),"port-driver-choice"), tmp=new File(getFilesDir(),"port-driver-choice.part");
-                        try(FileOutputStream out=new FileOutputStream(tmp)) { out.write((which==0?"system":"bundled").getBytes(StandardCharsets.UTF_8)); }
-                        java.nio.file.Files.move(tmp.toPath(),target.toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-                    } catch(IOException e) {
-                        new AlertDialog.Builder(this).setMessage(e.getMessage()).setPositiveButton("OK",null).show();
-                        return;
+                .setSingleChoiceItems(labels.toArray(new String[0]),Math.max(0,values.indexOf(choice)),(d,which)->{
+                    d.dismiss();
+                    String value=values.get(which);
+                    if("import".equals(value)) {
+                        Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                        i.setType("*/*"); i.addCategory(Intent.CATEGORY_OPENABLE);
+                        try { startActivityForResult(i,PICK_DRIVER); } catch(Exception e) { notice(e.getMessage()); }
+                    } else {
+                        try { DriverZip.select(this,value); notice("Драйвер применяется при следующем запуске игры."); }
+                        catch(IOException e) { notice(e.getMessage()); }
                     }
-                    new AlertDialog.Builder(this).setMessage("Выбранный драйвер будет использован при следующем запуске игры.")
-                        .setPositiveButton("OK",null).show();
                 }).setNegativeButton("Отмена",null).show();
         });
+    }
+    @Override protected void onActivityResult(int request,int result,Intent data) {
+        super.onActivityResult(request,result,data);
+        if(request!=PICK_DRIVER||result!=RESULT_OK||data==null||data.getData()==null) return;
+        final android.net.Uri uri=data.getData();
+        new AlertDialog.Builder(this).setTitle("Импорт Vulkan")
+            .setMessage("Драйвер содержит исполняемый код. Устанавливайте ZIP только из доверенного источника.")
+            .setNegativeButton("Отмена",null).setPositiveButton("Импорт",(d,w)->{
+                Toast.makeText(this,"Импорт драйвера…",Toast.LENGTH_SHORT).show();
+                new Thread(()->{
+                    try {
+                        String lib=DriverZip.install(this,uri);
+                        runOnUiThread(()->notice(lib+" — применяется после полного перезапуска игры."));
+                    } catch(Exception e) { runOnUiThread(()->notice("Ошибка импорта: "+e.getMessage())); }
+                },"port-driver-import").start();
+            }).show();
     }
 }

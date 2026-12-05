@@ -56,5 +56,17 @@
       "old": "    case OVM_PORT_DRIVER: return getenv(\"PORT_STANDALONE\") ? \"Select / restart\" : \"In library\";",
       "replacement": "    case OVM_PORT_DRIVER: return getenv(\"PORT_STANDALONE\") ? \"Select / restart\" : \"In library\";\n    case OVM_PORT_FPS_TARGET: { int fps = dm_port_fps_target(); return fps == 30 ? \"30\" : fps == 60 ? \"60\" : \"Default\"; }"
     }
+  ],
+  "android/app/src/main/java/com/nx/android/feature/builds/BuildsScreen.kt": [
+    {
+      "old": "                ConfigRow(stringResource(R.string.builds_60fps), cfg.fps60) { cfg = cfg.copy(fps60 = it); viewModel.updatePortConfig(f, cfg) }\n",
+      "replacement": "                LaunchedEffect(cfg.fps60) {\n                    if (cfg.fps60) { cfg = cfg.copy(fps60 = false); viewModel.updatePortConfig(f, cfg) }\n                }\n"
+    }
+  ],
+  "android/app/src/main/java/com/nx/android/feature/gamedetail/GameDetailScreen.kt": [
+    {
+      "old": "        PickRow(stringResource(R.string.driver_section),\n            options.driverChoices(installed.map { it.library.absolutePath to it.label })\n                .map { (value, name) -> value to (name ?: systemDriver) }, options.driver,\n            // the device's own driver is an empty value, not the absence of the row: the app keeps that choice\n            // (an absent row is where the default driver goes)\n            onSelect = { value -> onSelectDriver(value) }, fallback = systemDriver,\n            hint = stringResource(R.string.driver_pick_hint))\n        // 帧率限制：写数据包 settings.txt 的 fps_target=，下次启动生效。只有部分游戏支持（描述里说明）\n        PickRow(stringResource(R.string.lib_fps_target),\n            listOf(\"0\" to stringResource(R.string.lib_fps_target_game), \"60\" to \"60\", \"30\" to \"30\"),\n            fpsTarget.toString(),\n            onSelect = { onSelectFpsTarget(it.toIntOrNull() ?: 0) }, fallback = stringResource(R.string.lib_fps_target_game),\n            hint = stringResource(R.string.lib_fps_target_hint))",
+      "replacement": "        Hint(stringResource(R.string.port_game_runtime_settings))"
+    }
   ]
 }
