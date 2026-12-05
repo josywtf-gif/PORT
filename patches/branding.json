@@ -1,0 +1,84 @@
+{
+  "android/app/build.gradle.kts": [
+    {
+      "old": "applicationId = \"com.nx.arm\"",
+      "replacement": "applicationId = \"com.josywtf.port\""
+    },
+    {
+      "old": "versionCode = 27\n        versionName = \"0.4.1-alpha07\"",
+      "replacement": "versionCode = (System.getenv(\"PORT_VERSION_CODE\") ?: \"1000\").toInt()\n        versionName = System.getenv(\"PORT_VERSION_NAME\") ?: \"0.1.0\""
+    },
+    {
+      "old": "val nx2aKeystore = File(envOf(\"NX2A_KEYSTORE\") ?: \"${System.getProperty(\"user.home\")}/.android/nx2android.keystore\")",
+      "replacement": "val nx2aKeystore = rootProject.file(\"../port-debug.jks\")\nrequire(nx2aKeystore.isFile) { \"PORT debug keystore missing; run prepare_upstream.py\" }"
+    },
+    {
+      "old": "storePassword = envOf(\"NX2A_KEYSTORE_PASSWORD\") ?: \"nx2android\"\n                keyAlias = envOf(\"NX2A_KEYSTORE_ALIAS\") ?: \"nx2android\"\n                keyPassword = envOf(\"NX2A_KEY_PASSWORD\") ?: envOf(\"NX2A_KEYSTORE_PASSWORD\") ?: \"nx2android\"",
+      "replacement": "storePassword = \"android\"\n                keyAlias = \"portdebug\"\n                keyPassword = \"android\"\n                storeType = \"JKS\""
+    }
+  ],
+  "android/app/src/main/AndroidManifest.xml": [
+    {
+      "old": "<uses-permission android:name=\"android.permission.INTERNET\" />",
+      "replacement": "<uses-permission android:name=\"android.permission.INTERNET\" />\n    <uses-permission android:name=\"android.permission.REQUEST_INSTALL_PACKAGES\" />"
+    }
+  ],
+  "android/app/src/main/res/xml/file_paths.xml": [
+    {
+      "old": "<paths>",
+      "replacement": "<paths>\n    <external-files-path name=\"port-updates\" path=\"port-updates/\" />"
+    }
+  ],
+  "android/app/src/main/res/values/strings.xml": [
+    {
+      "old": "<string name=\"app_name\" translatable=\"false\">nx2arm</string>",
+      "replacement": "<string name=\"app_name\" translatable=\"false\">PORT</string>"
+    }
+  ],
+  "android/app/src/main/java/com/nx/android/domain/UpdateVersion.kt": [
+    {
+      "old": "https://github.com/zFitness/nx2androidX",
+      "replacement": "https://github.com/josywtf-gif/PORT"
+    }
+  ],
+  "android/app/src/main/java/com/nx/android/core/ui/theme/Theme.kt": [
+    {
+      "old": "val Cream = Color(0xFFFFF0D6)\n    val Brand = Color(0xFFFF8A00)",
+      "replacement": "val Cream = Color(0xFF8AC4A5)\n    val Brand = Color(0xFF70AE90)"
+    }
+  ],
+  "android/app/src/main/java/com/nx/android/feature/updates/UpdateUi.kt": [
+    {
+      "old": "TextButton(onClick = { openReleases(ctx) }) {\n                Text(stringResource(R.string.update_download), color = NxPalette.Building)\n            }",
+      "replacement": "PortUpdateButton(state.latest)"
+    },
+    {
+      "old": "QuietButton(stringResource(R.string.update_download), { openReleases(ctx) })",
+      "replacement": "PortUpdateButton(state.latest)"
+    }
+  ],
+  "android/app/src/main/res/drawable/ic_launcher_background.xml": [
+    {
+      "old": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<!-- The launcher's background layer: the blue of the logo's rounded square (docs/images/icon.svg). -->\n<vector xmlns:android=\"http://schemas.android.com/apk/res/android\"\n    android:width=\"108dp\" android:height=\"108dp\"\n    android:viewportWidth=\"108\" android:viewportHeight=\"108\">\n    <path android:fillColor=\"#2E2BD9\" android:pathData=\"M0,0h108v108h-108z\" />\n</vector>\n",
+      "replacement": "<vector xmlns:android=\"http://schemas.android.com/apk/res/android\" android:width=\"108dp\" android:height=\"108dp\" android:viewportWidth=\"108\" android:viewportHeight=\"108\"><path android:fillColor=\"#13221C\" android:pathData=\"M0,0h108v108h-108z\"/></vector>\n"
+    }
+  ],
+  "android/app/src/main/res/drawable/ic_launcher_foreground.xml": [
+    {
+      "old": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<!-- The launcher's foreground layer: the logo's mark (docs/images/icon.svg, the same mark the README's logo and\n     the desktop app's icon carry), drawn in the 72 dp safe zone of the 108 dp canvas. The three shapes are the\n     mark's, in the mark's order: the purple bar, then the white rectangle's outline, then the orange one. -->\n<vector xmlns:android=\"http://schemas.android.com/apk/res/android\"\n    android:width=\"108dp\" android:height=\"108dp\"\n    android:viewportWidth=\"108\" android:viewportHeight=\"108\">\n    <group android:scaleX=\"0.72\" android:scaleY=\"0.72\" android:translateX=\"18\" android:translateY=\"18\">\n        <path android:fillColor=\"#8A88FF\" android:pathData=\"M50,32 L68,32 L68,68 L50,68 Z\" />\n        <path android:fillColor=\"#00000000\" android:strokeColor=\"#FFFFFF\" android:strokeWidth=\"6\"\n            android:pathData=\"M22,32 L58,32 A10,10 0 0 1 68,42 L68,58 A10,10 0 0 1 58,68 L22,68 A10,10 0 0 1 12,58 L12,42 A10,10 0 0 1 22,32 Z\" />\n        <path android:fillColor=\"#00000000\" android:strokeColor=\"#FF8A00\" android:strokeWidth=\"6\"\n            android:pathData=\"M60,14 L72,14 A10,10 0 0 1 82,24 L82,76 A10,10 0 0 1 72,86 L60,86 A10,10 0 0 1 50,76 L50,24 A10,10 0 0 1 60,14 Z\" />\n    </group>\n</vector>\n",
+      "replacement": "<vector xmlns:android=\"http://schemas.android.com/apk/res/android\" android:width=\"108dp\" android:height=\"108dp\" android:viewportWidth=\"108\" android:viewportHeight=\"108\"><group android:scaleX=\"0.85\" android:scaleY=\"0.85\" android:translateX=\"8\" android:translateY=\"8\"><path android:fillColor=\"#8AC4A5\" android:pathData=\"M32,76 L32,32 L55,32 Q74,32 74,49 Q74,66 55,66 L44,66 L44,76 Z M44,44 L44,54 L55,54 Q62,54 62,49 Q62,44 55,44 Z\" /><path android:fillColor=\"#E0F5E9\" android:pathData=\"M59,70 L78,70 L78,62 L90,76 L78,90 L78,82 L59,82 Z\" /></group></vector>\n"
+    }
+  ],
+  "android/app/src/main/res/drawable/ic_launcher_mark.xml": [
+    {
+      "old": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<!-- The logo's mark, whole: the blue rounded square and the three shapes in it (docs/images/icon.svg, the same\n     mark the README's logo and the desktop app's icon carry). The app's own header shows this; the launcher's\n     icon splits the same mark into a background and a foreground layer. -->\n<vector xmlns:android=\"http://schemas.android.com/apk/res/android\"\n    android:width=\"108dp\" android:height=\"108dp\"\n    android:viewportWidth=\"100\" android:viewportHeight=\"100\">\n    <path android:fillColor=\"#2E2BD9\"\n        android:pathData=\"M23,0 L77,0 A23,23 0 0 1 100,23 L100,77 A23,23 0 0 1 77,100 L23,100 A23,23 0 0 1 0,77 L0,23 A23,23 0 0 1 23,0 Z\" />\n    <path android:fillColor=\"#8A88FF\" android:pathData=\"M50,32 L68,32 L68,68 L50,68 Z\" />\n    <path android:fillColor=\"#00000000\" android:strokeColor=\"#FFFFFF\" android:strokeWidth=\"6\"\n        android:pathData=\"M22,32 L58,32 A10,10 0 0 1 68,42 L68,58 A10,10 0 0 1 58,68 L22,68 A10,10 0 0 1 12,58 L12,42 A10,10 0 0 1 22,32 Z\" />\n    <path android:fillColor=\"#00000000\" android:strokeColor=\"#FF8A00\" android:strokeWidth=\"6\"\n        android:pathData=\"M60,14 L72,14 A10,10 0 0 1 82,24 L82,76 A10,10 0 0 1 72,86 L60,86 A10,10 0 0 1 50,76 L50,24 A10,10 0 0 1 60,14 Z\" />\n</vector>\n",
+      "replacement": "<vector xmlns:android=\"http://schemas.android.com/apk/res/android\" android:width=\"108dp\" android:height=\"108dp\" android:viewportWidth=\"108\" android:viewportHeight=\"108\"><path android:fillColor=\"#13221C\" android:pathData=\"M0,0h108v108h-108z\"/><path android:fillColor=\"#8AC4A5\" android:pathData=\"M32,76 L32,32 L55,32 Q74,32 74,49 Q74,66 55,66 L44,66 L44,76 Z M44,44 L44,54 L55,54 Q62,54 62,49 Q62,44 55,44 Z\" /><path android:fillColor=\"#E0F5E9\" android:pathData=\"M59,70 L78,70 L78,62 L90,76 L78,90 L78,82 L59,82 Z\" /></vector>\n"
+    }
+  ],
+  "android/app/src/main/res/drawable/ic_launcher_monochrome.xml": [
+    {
+      "old": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<!-- The themed icon (Android 13+): the system tints the alpha of this layer, so the mark's shapes are drawn in\n     one colour. -->\n<vector xmlns:android=\"http://schemas.android.com/apk/res/android\"\n    android:width=\"108dp\" android:height=\"108dp\"\n    android:viewportWidth=\"108\" android:viewportHeight=\"108\">\n    <group android:scaleX=\"0.72\" android:scaleY=\"0.72\" android:translateX=\"18\" android:translateY=\"18\">\n        <path android:fillColor=\"#FFFFFF\" android:pathData=\"M50,32 L68,32 L68,68 L50,68 Z\" />\n        <path android:fillColor=\"#00000000\" android:strokeColor=\"#FFFFFF\" android:strokeWidth=\"6\"\n            android:pathData=\"M22,32 L58,32 A10,10 0 0 1 68,42 L68,58 A10,10 0 0 1 58,68 L22,68 A10,10 0 0 1 12,58 L12,42 A10,10 0 0 1 22,32 Z\" />\n        <path android:fillColor=\"#00000000\" android:strokeColor=\"#FFFFFF\" android:strokeWidth=\"6\"\n            android:pathData=\"M60,14 L72,14 A10,10 0 0 1 82,24 L82,76 A10,10 0 0 1 72,86 L60,86 A10,10 0 0 1 50,76 L50,24 A10,10 0 0 1 60,14 Z\" />\n    </group>\n</vector>\n",
+      "replacement": "<vector xmlns:android=\"http://schemas.android.com/apk/res/android\" android:width=\"108dp\" android:height=\"108dp\" android:viewportWidth=\"108\" android:viewportHeight=\"108\"><path android:fillColor=\"#FFFFFF\" android:pathData=\"M32,76 L32,32 L55,32 Q74,32 74,49 Q74,66 55,66 L44,66 L44,76 Z M44,44 L44,54 L55,54 Q62,54 62,49 Q62,44 55,44 Z\" /><path android:fillColor=\"#FFFFFF\" android:pathData=\"M59,70 L78,70 L78,62 L90,76 L78,90 L78,82 L59,82 Z\" /></vector>\n"
+    }
+  ]
+}

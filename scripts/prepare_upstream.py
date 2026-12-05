@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Materialize PORT's pinned GPL upstream and apply reviewed source edits."""
 import argparse
+import base64
+import shutil
 import json
 from pathlib import Path
 import subprocess
@@ -44,6 +46,12 @@ def main():
     run("git", "checkout", "--detach", ref, cwd=dst)
     for spec in sorted((ROOT / "patches").glob("*.json")):
         apply(dst, spec)
+    for src in (ROOT / "overlay").rglob("*"):
+        if src.is_file():
+            target = dst / src.relative_to(ROOT / "overlay")
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(src, target)
+    (dst / "port-debug.jks").write_bytes(base64.b64decode((ROOT / "signing/port-debug.jks.b64").read_text()))
     run("git", "add", "-A", cwd=dst)
     run("git", "-c", "user.name=PORT build", "-c", "user.email=port-build@example.invalid", "commit", "-m", "Apply PORT source patches", cwd=dst)
 
