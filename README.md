@@ -4,9 +4,9 @@ Experimental ARM64 game-porting workbench for Android. It materializes the pinne
 
 ## Development features
 - Local game porting with the upstream runtime and profiles; import NSP/NSZ/XCI/XCZ, updates and DLC from a game folder.
-- ZIP and folder RomFS mods, including title-specific Atmosphère layouts. Executable patches/cheats are not supported. One active mod is included in each exported game.
+- ZIP and folder RomFS mods, including title-specific Atmosphère layouts. Executable patches/cheats are not supported. Multiple selected resource mods are merged in selection order (last enabled wins) and included in each exported game.
 - Independent PORT identity, green icon, public fixed debug signing, GitHub release updater with progress and Android installer confirmation.
-- Experimental self-contained APK exporter with streaming signing, embedded game data and active RomFS overlay, first-start extraction into the game's own external files directory. No separate cache or ADB required for this export path.
+- Experimental self-contained APK exporter with streaming signing, embedded game data and combined active RomFS overlay, first-start extraction into the game's own external files directory. No separate cache or ADB required for this export path.
 - Native Back menu: aspect fill/fit, super resolution, FPS steps, handheld/docked mode and bundled/system driver choice on restart. Arbitrary internal render resolutions and FPS unlocking depend on game profiles; not universal.
 - Single APK ceiling currently 1800 MiB (uncompressed payload and final APK), deliberately conservative. Larger games are rejected; no fake external-data APK.
  

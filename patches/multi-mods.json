@@ -1,0 +1,50 @@
+{
+  "android/app/src/main/java/com/nx/android/data/Mods.kt": [
+    {
+      "old": "    fun selected(): String? = prefs.str(\"$base.selected\").ifEmpty { null }\n\n    fun select(id: String?) = prefs.put(\"$base.selected\", id)",
+      "replacement": "    fun selectedIds(): List<String> = prefs.str(\"$base.selected\").split(',').filter(::isModId).distinct()\n    fun selected(): String? = selectedIds().firstOrNull()\n\n    fun select(id: String?) = publishSelection(listOfNotNull(id))\n\n    /** Last enabled wins for same-path files; publish selection only after the combined tree is ready. */\n    fun toggle(id: String?) {\n        val old = selectedIds()\n        publishSelection(if (id == null) emptyList() else if (id in old) old - id else old + id)\n    }\n\n    private fun combinedFolder(ids: List<String>): File {\n        val hash = java.security.MessageDigest.getInstance(\"SHA-256\")\n            .digest(ids.joinToString(\",\").toByteArray(Charsets.UTF_8))\n            .joinToString(\"\") { \"%02x\".format(it.toInt() and 255) }\n        return File(gameDir, \".combined-$hash\")\n    }\n\n    private fun publishSelection(ids: List<String>) {\n        val available = list().associateBy { it.id }\n        val roots = ids.map { id -> available[id]?.romfs ?: throw IllegalArgumentException(\"Selected mod missing\") }\n        if (roots.size > 1) {\n            val combined = combinedFolder(ids)\n            if (!File(combined, \".ready\").isFile) {\n                val stage = File(gameDir, \".merge-\" + UUID.randomUUID())\n                val dst = File(stage, \"romfs\")\n                check(dst.mkdirs()) { \"Cannot create combined mod directory\" }\n                var count = 0\n                var total = 0L\n                try {\n                    for (root in roots) {\n                        root.walkTopDown().forEach { src ->\n                            require(src.canonicalFile == src.absoluteFile) { \"A symbolic link in the mod\" }\n                            require(++count <= 100_000) { \"Too many mod entries\" }\n                            val target = File(dst, src.relativeTo(root).invariantSeparatorsPath)\n                            if (src.isDirectory) {\n                                require(!target.isFile && (target.isDirectory || target.mkdirs())) { \"Mod file/folder conflict\" }\n                            } else {\n                                require(src.isFile && !target.isDirectory) { \"Mod file/folder conflict\" }\n                                total += src.length()\n                                require(total <= 2L * 1024 * 1024 * 1024) { \"Combined mods exceed 2 GiB\" }\n                                if (target.exists()) check(target.delete()) { \"Cannot replace conflicting mod file\" }\n                                try {\n                                    java.nio.file.Files.createLink(target.toPath(), src.toPath())\n                                } catch (e: java.io.IOException) {\n                                    // Same-volume private storage normally supports hard links.\n                                    require(dst.usableSpace >= src.length()) { \"Not enough space to combine mods\" }\n                                    src.copyTo(target)\n                                } catch (e: UnsupportedOperationException) {\n                                    require(dst.usableSpace >= src.length()) { \"Not enough space to combine mods\" }\n                                    src.copyTo(target)\n                                }\n                            }\n                        }\n                    }\n                    File(stage, \".ready\").writeText(\"1\")\n                    if (!stage.renameTo(combined)) check(File(combined, \".ready\").isFile) { \"Cannot publish combined mods\" }\n                } finally {\n                    stage.deleteRecursively()\n                }\n            }\n        }\n        prefs.put(\"$base.selected\", ids.joinToString(\",\").ifEmpty { null })\n    }\n\n    /** Called at the next game's start, when no previous native reader remains in this process. */\n    fun pruneOldCombined() {\n        val keep = selectedIds().takeIf { it.size > 1 }?.let(::combinedFolder)\n        gameDir.listFiles()?.filter { it.name.matches(Regex(\"\\\\.combined-[0-9a-f]{64}\")) && it != keep }\n            ?.forEach { it.deleteRecursively() }\n    }"
+    },
+    {
+      "old": "        File(gameDir, id).deleteRecursively()\n        prefs.put(\"$base.$id.name\", null)\n        prefs.put(\"$base.$id.path\", null)\n        if (selected() == id) select(null)",
+      "replacement": "        require(isModId(id)) { \"Invalid mod ID\" }\n        val old = selectedIds()\n        if (id in old) publishSelection(old - id)\n        File(gameDir, id).deleteRecursively()\n        prefs.put(\"$base.$id.name\", null)\n        prefs.put(\"$base.$id.path\", null)"
+    },
+    {
+      "old": "    fun launchOverlay(packEnvTxt: File?): OverlayChoice =\n        resolveOverlay(selected(), { id -> list().firstOrNull { it.id == id }?.romfs }, packEnvTxt)",
+      "replacement": "    fun launchOverlay(packEnvTxt: File?): OverlayChoice {\n        val ids = selectedIds()\n        if (ids.size <= 1) return resolveOverlay(ids.firstOrNull(), { id -> list().firstOrNull { it.id == id }?.romfs }, packEnvTxt)\n        if (packEnvTxt != null && envRow(packEnvTxt, \"DM_ROMFS_OVERLAY\") != null) return OverlayChoice(reason = \"conflict\")\n        val available = list().associateBy { it.id }\n        if (ids.any { available[it]?.romfs == null }) return OverlayChoice(reason = \"missing\")\n        val merged = combinedFolder(ids)\n        return OverlayChoice(File(merged, \"romfs\").takeIf { File(merged, \".ready\").isFile && it.isDirectory },\n            if (File(merged, \".ready\").isFile && File(merged, \"romfs\").isDirectory) null else \"missing\")\n    }"
+    }
+  ],
+  "android/app/src/main/java/com/nx/android/feature/gamedetail/GameDetailViewModel.kt": [
+    {
+      "old": "    val selected: String? = null,\n    /** 包的 env.txt",
+      "replacement": "    val selected: String? = null,\n    val selectedIds: List<String> = listOfNotNull(selected),\n    /** 包的 env.txt"
+    },
+    {
+      "old": "    fun selectMod(id: String?) {\n        modStore?.select(id)\n        refreshMods()\n    }\n\n    /** 删一个模组（选中的是它时 store 一并清了选择） */\n    fun deleteMod(id: String) {\n        modStore?.remove(id)\n        refreshMods()\n    }",
+      "replacement": "    fun selectMod(id: String?) = changeMods { it.toggle(id) }\n\n    fun deleteMod(id: String) = changeMods { it.remove(id) }\n\n    private fun changeMods(action: (ModStore) -> Unit) {\n        val store = modStore ?: return\n        if (mutableUiState.value.mods?.importing == true) return\n        val titleId = mutableUiState.value.titleId\n        updateMods { it.copy(importing = true, failure = null) }\n        modJob = viewModelScope.launch {\n            val outcome = runCatching { withContext(Dispatchers.IO) { action(store) } }\n            if (outcome.exceptionOrNull() is CancellationException) throw outcome.exceptionOrNull()!!\n            if (mutableUiState.value.titleId == titleId) {\n                updateMods { it.copy(importing = false, failure = outcome.exceptionOrNull()?.message) }\n                refreshMods()\n            }\n        }\n    }"
+    },
+    {
+      "old": "            selected = store.selected(),\n            conflict = store.packOverlayConflict(env),",
+      "replacement": "            selected = store.selected(),\n            selectedIds = store.selectedIds(),\n            conflict = store.packOverlayConflict(env),"
+    }
+  ],
+  "android/app/src/main/java/com/nx/android/feature/gamedetail/ModRows.kt": [
+    {
+      "old": "        Hint(locale.str(R.string.lib_mods_hint), size = 11.sp)",
+      "replacement": "        Hint(\"Можно включить несколько модов. При совпадении файла побеждает последний включённый. Изменения после перезапуска игры.\", size = 11.sp)"
+    },
+    {
+      "old": "            selected = state.selected == null,\n            enabled = true,",
+      "replacement": "            selected = state.selectedIds.isEmpty(),\n            enabled = !state.importing,"
+    },
+    {
+      "old": "                selected = state.selected == mod.id,",
+      "replacement": "                selected = mod.id in state.selectedIds,"
+    }
+  ],
+  "android/app/src/main/java/com/nx/android/game/GameActivity.kt": [
+    {
+      "old": "            ModStore(prefs, tid, paths.mods).launchOverlay(File(pack, \"env.txt\"))",
+      "replacement": "            ModStore(prefs, tid, paths.mods).apply { pruneOldCombined() }.launchOverlay(File(pack, \"env.txt\"))"
+    }
+  ]
+}
