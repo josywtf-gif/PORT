@@ -56,27 +56,5 @@
       "old": "        key = input_key()\n        published_report",
       "replacement": "        from port_shader_cache import validator_path\n        validator = Path(validator_path())\n        original_input_key = input_key\n        def input_key():\n            return nsp.fingerprint(original_input_key(), ('files', [validator]))\n        key = input_key()\n        published_report"
     }
-  ],
-  "packaging/android-apk/build_apk.sh": [
-    {
-      "old": "\"$py\" \"$here/fetch_debs.py\" --out \"$cache/debs\" --cache \"$cache/.deb-cache\" glslc >/dev/null",
-      "replacement": "\"$py\" \"$here/fetch_debs.py\" --out \"$cache/debs\" --cache \"$cache/.deb-cache\" glslc spirv-tools >/dev/null"
-    }
-  ],
-  "packaging/android-apk/build_toolchain.py": [
-    {
-      "old": "(debs_dir / 'usr/bin/glslc', 'bin/glslc'),",
-      "replacement": "(debs_dir / 'usr/bin/spirv-val', 'bin/spirv-val'), (debs_dir / 'usr/bin/glslc', 'bin/glslc'),"
-    }
-  ],
-  "nxnative/dm/gfx/tools/shader_split.py": [
-    {
-      "old": "        results.append(('main', uniq, var_pairs(found), {}))",
-      "replacement": "        results.append(('main', uniq, var_pairs(found), {}))\n        # Some engines ship shader libraries in separate NSO modules, not main or RomFS.\n        for module in sorted(Path(mainnso).parent.iterdir()):\n            if module.name in ('main', 'main.npdm') or not module.is_file(): continue\n            with module.open('rb') as f:\n                if f.read(4) != b'NSO0': continue\n            image = nso_image(str(module))\n            label = 'main_module/' + module.name + ('@' + tag if tag else '')\n            extra = []\n            scan_blob(image, label, extra)\n            extra += glslc_shaders(image, label, need=False)\n            extra += embedded_nx_shaders(image, label)\n            extra += raw_shaders(image, label, {c for _, _, c, _ in extra})\n            if extra: results.append((label, uniq_keys(extra), var_pairs(extra), {}))"
-    },
-    {
-      "old": "def main():",
-      "replacement": "from pathlib import Path\n\ndef main():"
-    }
   ]
 }

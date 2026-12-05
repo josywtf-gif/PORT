@@ -1,12 +1,1 @@
-{
-  "porter/export_apk.py": [
-    {
-      "old": "            so = build_host(tid, Path(t), jobs, emit)",
-      "replacement": "            shader_override = None\n            if romfs and mod and profile_gfx(tid) != 'gl':\n                from porter.port_mod_shaders import prepare\n                try:\n                    shader_override = prepare(data, romfs, mod, tid, str(man['version']), Path(t), jobs, emit)\n                except (OSError, ValueError, subprocess.SubprocessError) as e:\n                    raise BuildError('PORT: проверка шейдеров модификации: ' + str(e)) from e\n            so = build_host(tid, Path(t), jobs, emit)"
-    },
-    {
-      "old": "total = port_full_apk.cache_zip(data, romfs, mod, cache, man['package'], driver, split=split,",
-      "replacement": "total = port_full_apk.cache_zip(data, romfs, mod, cache, man['package'], driver, split=split, shader_override=shader_override,"
-    }
-  ]
-}
+{}

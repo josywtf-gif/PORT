@@ -29,7 +29,7 @@ def apply(root, patch_file):
         pending[path] = src
     for path, src in pending.items():
         path.write_text(src, encoding="utf-8")
-    print(f"Applied {len(pending)} source files")
+    print(f"Applied {patch_file.name}: {len(pending)} source files", flush=True)
 
 def main():
     parser = argparse.ArgumentParser()
@@ -45,7 +45,10 @@ def main():
     run("git", "fetch", "--depth=1", "origin", ref, cwd=dst)
     run("git", "checkout", "--detach", ref, cwd=dst)
     for spec in sorted((ROOT / "patches").glob("*.json")):
-        apply(dst, spec)
+        try:
+            apply(dst, spec)
+        except (ValueError, OSError) as exc:
+            raise RuntimeError(f"{spec.name}: {exc}") from exc
     for src in (ROOT / "overlay").rglob("*"):
         if src.is_file():
             target = dst / src.relative_to(ROOT / "overlay")
