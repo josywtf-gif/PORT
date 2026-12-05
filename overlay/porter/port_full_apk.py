@@ -254,3 +254,27 @@ def repack_splits(base, cache, out, key, total, driver, apksign, package, code, 
     finally:
         part.unlink(missing_ok=True)
     return out.stat().st_size
+
+
+def validate_shader_bundle(path):
+    """Match the native renderer's accepted DMSV versions and bounds before packaging."""
+    path = Path(path)
+    size = path.stat().st_size
+    with path.open("rb") as f:
+        header = f.read(12)
+        if len(header) != 12: raise ValueError("truncated DMSV header")
+        magic, version, count = struct.unpack("<4sII", header)
+        end = 12 + count * 32
+        if magic != b"DMSV" or version not in (1, 2) or not count or end > size:
+            raise ValueError("invalid or empty DMSV index")
+        previous = -1
+        for _ in range(count):
+            record = f.read(32)
+            if len(record) != 32: raise ValueError("truncated DMSV index")
+            key, stage, spv_off, spv_len, refl_off, refl_len, spv_size = struct.unpack("<Q6I", record)
+            if (key <= previous or stage > 5 or (version == 1 and spv_size) or
+                spv_off < end or spv_off + spv_len > size or
+                refl_off < end or refl_off + refl_len > size or refl_len < 20):
+                raise ValueError("invalid DMSV shader record")
+            previous = key
+    return count

@@ -16,6 +16,13 @@ with tempfile.TemporaryDirectory() as t:
     (data/"env.txt").write_text("DM_ROMFS=/old/device\nDM_LANG=en-US\n")
     (data/"nx2a-data.json").write_text(json.dumps({"title_id":"0100000000010000","package":"test.game","name":"Synthetic"}))
     (data/"saves").mkdir(); (data/"saves/private").write_text("not shipped")
+    shader=d/"valid.dmsv"
+    shader.write_bytes(struct.pack("<4sIIQ6I",b"DMSV",1,1,1,0,44,4,48,20,0)+bytes(24))
+    assert p.validate_shader_bundle(shader)==1
+    shader.write_bytes(b"DMSV")
+    try: p.validate_shader_bundle(shader)
+    except ValueError: pass
+    else: raise AssertionError("Invalid shader bundle accepted")
     cache=d/"cache.zip"
     size=p.cache_zip(data,romfs,mod,cache,"test.port.game")
     with zipfile.ZipFile(cache) as z:

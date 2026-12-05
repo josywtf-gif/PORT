@@ -8,5 +8,11 @@
       "old": "    entries = [('AndroidManifest.xml', axml(MANIFEST), 4), (f'lib/arm64-v8a/lib{LIB}.so', open(so, 'rb').read(), 16384)]",
       "replacement": "    if ARGS.port_split:\n        manifest = ('manifest', [(False, 'package', PKG), (False, 'split', ARGS.port_split),\n            (True, 'versionCode', ARGS.version_code), (True, 'versionName', ARGS.version_name)], [\n            ('application', [(True, 'hasCode', False)], [])])\n        z, cd, eocd = build_zip([('AndroidManifest.xml', axml(manifest), 4)])\n        with open(out, 'wb') as f: f.write(sign_v2(z, cd, eocd, k, crt))\n        return\n    entries = [('AndroidManifest.xml', axml(MANIFEST), 4), (f'lib/arm64-v8a/lib{LIB}.so', open(so, 'rb').read(), 16384)]"
     }
+  ],
+  "porter/export_apk.py": [
+    {
+      "old": "    with with_profile(tid, data):\n        emit(f'{man.get(\"name\") or tid}: building the host for a standalone APK')",
+      "replacement": "    with with_profile(tid, data):\n        if romfs and profile_gfx(tid) != 'gl':\n            from porter.port_full_apk import validate_shader_bundle\n            try:\n                count = validate_shader_bundle(data / 'shaders.dmsv')\n            except (OSError, ValueError) as e:\n                raise BuildError('Пакет Vulkan-шейдеров отсутствует или повреждён. Перекомпилируйте игру: ' + str(e)) from e\n            emit(f'PORT: Vulkan-шейдеров в пакете: {count}')\n        emit(f'{man.get(\"name\") or tid}: building the host for a standalone APK')"
+    }
   ]
 }
