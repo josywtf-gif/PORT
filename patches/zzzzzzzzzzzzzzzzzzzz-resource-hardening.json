@@ -1,0 +1,26 @@
+{
+  "nxnative/dm/android/tools/shader_vk.py": [
+    {
+      "old": "    for k in keys:\n        if k in cap: stages[k], rec = cap[k]\n        else:\n            name, idx = loc[k]\n            if name not in packs: packs[name] = records((Path(a.pkg) / name).read_bytes())\n            stages[k], rec = name[:2], packs[name][idx]\n        jobs[k], c1s[k] = job_for(k, stages[k], rec, w)",
+      "replacement": "    # Walk each validated package once, retaining at most one source record.\n    for k in keys:\n        if k in cap:\n            stages[k], rec = cap[k]\n            jobs[k], c1s[k] = job_for(k, stages[k], rec, w)\n        else:\n            name, idx = loc[k]\n            packs.setdefault(name, {})[idx] = k\n    for name, selected in packs.items():\n        with (Path(a.pkg) / name).open('rb') as f:\n            i = 0\n            while selected:\n                head = f.read(0x38)\n                if len(head) != 0x38 or head[:8] != b'BTCDBTCD': raise ValueError(f'changed shader package: {name}')\n                nc, nk = struct.unpack_from('<2I', head, 0x28)\n                if nc < 0x760 or not nk or nc + nk > 128*1024*1024: raise ValueError(f'invalid record: {name}')\n                if i in selected:\n                    k = selected.pop(i)\n                    body = f.read(nc+nk)\n                    if len(body) != nc+nk: raise ValueError(f'truncated record: {name}')\n                    own = struct.unpack_from('<I',body,nk+0x20)[0]\n                    nctl = own if 0x760 <= own < 0x880 else 0x880\n                    if hashlib.sha256(body[nk:nk+nctl]+body[:nk]).hexdigest()[:16] != k:\n                        raise ValueError(f'shader changed during translation: {k}')\n                    stages[k] = name[:2]\n                    jobs[k], c1s[k] = job_for(k, stages[k], head+body, w)\n                    del body\n                else: f.seek(nc+nk, os.SEEK_CUR)\n                i += 1"
+    }
+  ],
+  "nxnative/dm/host/hle_audio.c": [
+    {
+      "old": "    OSStatus st = a->au ? AudioOutputUnitStart(a->au) : -1;\n    a->wd_n = atomic_load_explicit(&a->cb_n, memory_order_relaxed); a->wd_t = now_ns(); a->wd_starting = 1;",
+      "replacement": "    uint64_t before = atomic_load_explicit(&a->cb_n, memory_order_relaxed);\n    OSStatus st = a->au ? AudioOutputUnitStart(a->au) : -1;\n    a->wd_n = atomic_load_explicit(&a->cb_n, memory_order_relaxed); a->wd_t = now_ns(); a->wd_starting = a->wd_n == before;"
+    }
+  ],
+  "nxnative/dm/android/perf_android.c": [
+    {
+      "old": "        if (w > 0 && w < 250000000) { adapt_frame(w - pace > 0 ? w - pace : 0, t); if (g_hint) hint_report(w, pq, pace, t, g_hint_target); }",
+      "replacement": "        if (w > 0 && w < 250000000) { adapt_frame(w - pace > 0 ? w - pace : 0, t); if (g_hint) hint_report(w, pq, pace, t, g_hint_target); }\n        else if (w >= 250000000 && getenv(\"PORT_STANDALONE\")) {\n            // The interval is already excluded as a load/pause. Do not carry pre-load samples into the next scene.\n            g_nwork = g_nshown = g_ok_frames = 0;\n            g_last_change = t;\n        }"
+    }
+  ],
+  "nxnative/dm/android/gfx_vk_tex.c": [
+    {
+      "old": "            VkBuffer sb; VkDeviceSize so; uint8_t *blocks = f->dec ? malloc(slab) : NULL, *dst = blocks ? blocks : vk_scratch(slab, 16, &sb, &so);\n            if (f->dec && !blocks) { free(copy); return; }",
+      "replacement": "            VkBuffer sb; VkDeviceSize so; uint8_t *blocks = f->dec ? malloc(slab) : NULL;\n            if (f->dec && !blocks) { free(copy); VKRED_ONCE(13, \"texture decode scratch allocation failed\"); return; }\n            uint8_t *dst = blocks ? blocks : vk_scratch(slab, 16, &sb, &so);"
+    }
+  ]
+}

@@ -7,16 +7,25 @@ import shutil
 import struct
 import subprocess
 
-def capture(host, patched, romfs, aoc, table, dest, work, log, base_env):
+def package_inventory(pkg, table):
+    import sys
+    tools = Path(__file__).resolve().parents[1] / "nxnative/dm/android/tools"
+    sys.path.insert(0,str(tools))
+    try:
+        from port_shader_inventory import inventory
+        loc, missing, _ = inventory(pkg, table)
+        return set(loc), missing
+    finally:
+        sys.path.pop(0)
+
+def capture(host, patched, romfs, aoc, table, dest, work, log, base_env, known=None):
     work, dest = Path(work), Path(dest)
     shutil.rmtree(work, ignore_errors=True)
     incoming = work / "incoming"
     for p in (incoming, work/"save", work/"temp", dest):
         p.mkdir(parents=True, exist_ok=True)
-    known = set()
-    for line in Path(table).read_text(encoding="utf-8").splitlines():
-        c = line.split("\t")
-        if len(c) >= 5 and c[0].endswith(".bin"): known.add(c[3])
+    # The profile may declare keys absent from the actual extraction. Do not filter them out.
+    if known is None: known = set()
     env = dict(base_env)
     for k in ("LD_LIBRARY_PATH", "DM_NVN_SHDUMP", "DM_GLSLC_CAPTURE", "DM_AOC_DIR", "DM_SYSDATA"):
         env.pop(k, None)

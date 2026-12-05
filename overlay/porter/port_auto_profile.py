@@ -16,7 +16,7 @@ def survey_fingerprint(family, analyzer_sources=()):
         return [str(path.resolve()), st.st_size, st.st_mtime_ns,
                 hashlib.sha256(first+last).hexdigest()]
     update = sorted(family["updates"], key=lambda pair: pair[0] or 0)[-1:]
-    record = {"base":source(family["base"]),
+    record = {"schema":2, "base":source(family["base"]),
               "update":[[v,source(path)] for v,path in update],
               "analyzer":[hashlib.sha256(Path(s).read_bytes()).hexdigest() for s in analyzer_sources]}
     return hashlib.sha256(json.dumps(record,sort_keys=True).encode()).hexdigest()
@@ -24,9 +24,11 @@ def survey_fingerprint(family, analyzer_sources=()):
 def reusable_profile(folder, exefs, fingerprint):
     folder, exefs = Path(folder), Path(exefs)
     try:
-        return ((folder/"game.tsv").is_file() and (exefs/"main").is_file()
+        if not ((folder/"game.tsv").is_file() and (exefs/"main").is_file()
                 and (exefs/"main.npdm").is_file()
-                and (folder/".port-survey-id").read_text().strip()==fingerprint)
+                and (folder/".port-survey-id").read_text().strip()==fingerprint):
+            return False
+        return all(p.stat().st_size>0 for p in (folder/"game.tsv",exefs/"main",exefs/"main.npdm"))
     except OSError:
         return False
 
