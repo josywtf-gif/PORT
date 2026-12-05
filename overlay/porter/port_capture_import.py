@@ -63,7 +63,7 @@ def shared_archives(title):
         return []
     archives = sorted(p for p in root.iterdir()
                       if p.is_file() and not p.is_symlink() and
-                      re.fullmatch(r"PORT-shaders-" + title + r"-[0-9a-f]{16}(?: \\(\\d+\\))?\\.zip", p.name))
+                      re.fullmatch(r"PORT-shaders-" + title + r"-[0-9a-f]{16}(?: \(\d+\))?\.zip", p.name))
     # A game normally keeps only its latest complete snapshot. Bound stale copies.
     if len(archives) > 16 or sum(p.stat().st_size for p in archives) > 512*1024**2:
         raise ValueError("Too many shared recovery archives; remove stale duplicates")
