@@ -1,0 +1,58 @@
+{
+  "android/app/src/main/java/com/nx/android/feature/filepicker/FilePickerScreen.kt": [
+    {
+      "old": "val onPicked: (File) -> Unit,\n)",
+      "replacement": "val onPicked: (File) -> Unit,\n    val allowDirectory: Boolean = false,\n)"
+    },
+    {
+      "old": "val canConfirm = if (req.mode == PickerMode.FILE) !currentIsDir else currentIsDir",
+      "replacement": "val canConfirm = if (req.mode == PickerMode.FILE) !currentIsDir || req.allowDirectory else currentIsDir"
+    },
+    {
+      "old": "if (req.mode == PickerMode.FILE) stringResource(R.string.picker_pick_file) else stringResource(R.string.picker_pick_folder)",
+      "replacement": "if (req.mode == PickerMode.FILE && !currentIsDir) stringResource(R.string.picker_pick_file) else stringResource(R.string.picker_pick_folder)"
+    }
+  ],
+  "android/app/src/main/java/com/nx/android/feature/builds/BuildsScreen.kt": [
+    {
+      "old": "locale.str(R.string.builds_choose_game_file), onPicked = { viewModel.setTarget(it) }))",
+      "replacement": "locale.str(R.string.builds_choose_game_file), onPicked = { viewModel.setTarget(it) }, allowDirectory = true))"
+    },
+    {
+      "old": "else actions.onToast(locale.str(R.string.lib_source_mismatch))\n                        }))",
+      "replacement": "else actions.onToast(locale.str(R.string.lib_source_mismatch))\n                        }, allowDirectory = true))"
+    },
+    {
+      "old": "val canStart = f.isFile && f.canRead()",
+      "replacement": "val canStart = (f.isFile || f.isDirectory) && f.canRead()"
+    },
+    {
+      "old": "!f.isFile -> stringResource(R.string.builds_source_missing)",
+      "replacement": "!f.isFile && !f.isDirectory -> stringResource(R.string.builds_source_missing)"
+    }
+  ],
+  "android/app/src/main/java/com/nx/android/feature/gamedetail/GameDetailScreen.kt": [
+    {
+      "old": "onPicked = { f -> onImportMod(f) }))",
+      "replacement": "onPicked = { f -> onImportMod(f) }, allowDirectory = true))"
+    }
+  ],
+  "android/app/src/main/java/com/nx/android/data/ModImport.kt": [
+    {
+      "old": "val rel = extract(zip, stage)",
+      "replacement": "val titleId = gameDir.name.takeIf { it.matches(Regex(\"[0-9a-fA-F]{16}\")) }\n            val rel = if (zip.isDirectory) importDirectory(zip, stage, titleId) else extract(zip, stage, titleId)"
+    },
+    {
+      "old": "private fun extract(zip: File, stage: File): String {",
+      "replacement": "private fun extract(zip: File, stage: File, titleId: String?): String {"
+    },
+    {
+      "old": "return ModStore.findRomfs(stage)",
+      "replacement": "return if (titleId == null) ModStore.findRomfs(stage) else locateRomfs(stage, titleId).relativeTo(stage).invariantSeparatorsPath"
+    },
+    {
+      "old": "    /** 总量的截流",
+      "replacement": "    /** Select one matching title's resource overlay; never silently apply executable patches. */\n    private fun locateRomfs(root: File, titleId: String?): File {\n        val candidates = ArrayList<File>()\n        val forbidden = ArrayList<File>()\n        val titlePattern = Regex(\"[0-9a-fA-F]{16}\")\n        fun owner(file: File): String? =\n            file.absoluteFile.toPath().map { it.toString() }.lastOrNull { it.matches(titlePattern) }\n        fun matches(file: File): Boolean {\n            val id = owner(file)\n            return titleId == null || id == null || id.equals(titleId, ignoreCase = true)\n        }\n        fun visit(dir: File, depth: Int) {\n            require(depth <= 8) { \"Mod directory nesting exceeds the supported layout\" }\n            require(dir.canonicalFile == dir.absoluteFile) { \"A symbolic link in the mod path\" }\n            require(!dir.name.contains(':')) { \"Unsafe mod path\" }\n            if (dir.name.equals(\"romfs\", true)) {\n                if (matches(dir) && dir.name == \"romfs\") candidates.add(dir)\n                return\n            }\n            if (dir.name.lowercase() in setOf(\"exefs\", \"exefs_patches\", \"cheats\", \"kip_patches\")) {\n                if (matches(dir)) forbidden.add(dir)\n                return\n            }\n            for (child in dir.listFiles() ?: throw IOException(\"Cannot read mod directory\")) {\n                require(child.canonicalFile == child.absoluteFile) { \"A symbolic link in the mod\" }\n                require(!child.name.contains(':')) { \"Unsafe mod path\" }\n                if (child.isDirectory) visit(child, depth + 1)\n                else if (matches(child) && child.extension.lowercase() in setOf(\"ips\", \"ips32\", \"pchtxt\", \"kip\"))\n                    forbidden.add(child)\n            }\n        }\n        visit(root.absoluteFile, 0)\n        require(forbidden.isEmpty()) { \"ExeFS/IPS/cheat patches are not supported; select a RomFS-only mod\" }\n        val exact = if (titleId == null) emptyList() else candidates.filter { owner(it).equals(titleId, true) }\n        val chosen = if (exact.isNotEmpty()) exact else candidates\n        require(chosen.size == 1) {\n            if (chosen.isEmpty()) \"No compatible romfs directory for this game\" else \"Select one mod or one title's romfs directory\"\n        }\n        return chosen.single()\n    }\n\n    /** Import a folder with the same bounded streaming copy used for ZIP payloads. */\n    private fun importDirectory(source: File, stage: File, titleId: String?): String {\n        val romfs = locateRomfs(source.absoluteFile, titleId)\n        val out = File(stage, \"romfs\")\n        require(out.mkdir()) { \"Cannot create RomFS staging directory\" }\n        var entries = 0\n        var total = 0L\n        fun copy(src: File, dst: File, depth: Int) {\n            require(depth <= 64 && ++entries <= 100_000) { \"Mod directory is too complex\" }\n            require(src.canonicalFile == src.absoluteFile && !src.name.contains(':')) { \"Unsafe mod path\" }\n            if (src.isDirectory) {\n                if (!dst.isDirectory && !dst.mkdir()) throw IOException(\"Cannot create mod folder\")\n                for (child in src.listFiles() ?: throw IOException(\"Cannot read mod folder\"))\n                    copy(child, File(dst, child.name), depth + 1)\n            } else {\n                require(src.isFile && dst.createNewFile()) { \"Not a regular mod file or duplicate path\" }\n                var size = 0L\n                src.inputStream().use { input ->\n                    dst.outputStream().use { output ->\n                        val buffer = ByteArray(64 * 1024)\n                        while (true) {\n                            val n = input.read(buffer)\n                            if (n < 0) break\n                            size += n\n                            total += n\n                            if (size > fileLimit || total > totalLimit) throw IOException(\"Mod exceeds size limit\")\n                            output.write(buffer, 0, n)\n                        }\n                    }\n                }\n            }\n        }\n        copy(romfs, out, 0)\n        return \"romfs\"\n    }\n\n    /** 总量的截流"
+    }
+  ]
+}
