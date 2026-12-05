@@ -1,0 +1,82 @@
+{
+  "nxnative/dm/android/tools/shader_vk.py": [
+    {
+      "old": "import argparse, collections, concurrent.futures as cf, hashlib, json, os, re, struct, subprocess, sys, tempfile, time",
+      "replacement": "import argparse, collections, concurrent.futures as cf, hashlib, json, os, re, struct, subprocess, sys, tempfile, time\nfrom port_shader_cache import TranslationCache, validator_path"
+    },
+    {
+      "old": "    batch_errors, failures, rs = {}, {}, []",
+      "replacement": "    cache = TranslationCache(Path(a.out).parent / 'port-shader-results', XLATE_DLL, a.dotnet)\n    batch_errors, failures, rs = {}, {}, []"
+    },
+    {
+      "old": "        chunks = [selected[i::a.jobs] for i in range(a.jobs) if selected[i::a.jobs]]",
+      "replacement": "        restored = []\n        pending = []\n        for k in selected:\n            if cache.restore(jobs[k], w, STAGES[stages[k]], shader_products.output): restored.append(k)\n            else: pending.append(k)\n        if restored: print(f'PORT: reused {len(restored)} validated shader translations', flush=True)\n        if not pending: return\n        chunks = [pending[i:i+32] for i in range(0, len(pending), 32)]"
+    },
+    {
+      "old": "        total, done, t0, last, ends = len(selected), 0, time.time(), 0.0, []",
+      "replacement": "        total, done, t0, last, ends = len(selected), len(restored), time.time(), 0.0, []"
+    },
+    {
+      "old": "        with cf.ThreadPoolExecutor(len(chunks)) as ex:",
+      "replacement": "        with cf.ThreadPoolExecutor(min(a.jobs, len(chunks))) as ex:"
+    },
+    {
+      "old": "                batch_errors.update(dict.fromkeys(ch, error))",
+      "replacement": "                batch_errors.update(dict.fromkeys(ch, error))\n                for k in ch: cache.store(jobs[k], w, STAGES[stages[k]], shader_products.output)"
+    },
+    {
+      "old": "        binds, local, io = spirv_bindings(spv)",
+      "replacement": "        shader_products.validate_spirv(spv, STAGES[st])\n        binds, local, io = spirv_bindings(spv)"
+    },
+    {
+      "old": "        return key16, (st, k, cl, refl_bin(cl, c1, hdr3), path), None",
+      "replacement": "        shader_products.validate_spirv(spv, STAGES[st])\n        val = validator_path(_FINAL_TOOLS)\n        result = subprocess.run([val, '--target-env', 'vulkan1.1', path], capture_output=True, text=True, timeout=60)\n        if result.returncode: raise ValueError('spirv-val: ' + (result.stderr or result.stdout)[-1200:])\n        return key16, (st, k, cl, refl_bin(cl, c1, hdr3), path), None"
+    },
+    {
+      "old": "    BEAT = 3.0",
+      "replacement": "    BEAT = 3.0\n    validator_path(a.spirv_tools)  # fail early if semantic validation cannot run"
+    }
+  ],
+  "porter/phone_port.py": [
+    {
+      "old": "'shader_products.py', 'port_shader_inventory.py',",
+      "replacement": "'shader_products.py', 'port_shader_inventory.py', 'port_shader_cache.py',"
+    },
+    {
+      "old": "        key = input_key()\n        published_report",
+      "replacement": "        from port_shader_cache import validator_path\n        validator = Path(validator_path())\n        original_input_key = input_key\n        def input_key():\n            return nsp.fingerprint(original_input_key(), ('files', [validator]))\n        key = input_key()\n        published_report"
+    }
+  ],
+  "porter/pipeline.py": [
+    {
+      "old": "'shader_products.py', 'port_shader_inventory.py',",
+      "replacement": "'shader_products.py', 'port_shader_inventory.py', 'port_shader_cache.py',"
+    },
+    {
+      "old": "        key = input_key()\n        published_report",
+      "replacement": "        from port_shader_cache import validator_path\n        validator = Path(validator_path())\n        original_input_key = input_key\n        def input_key():\n            return nsp.fingerprint(original_input_key(), ('files', [validator]))\n        key = input_key()\n        published_report"
+    }
+  ],
+  "packaging/android-apk/build_apk.sh": [
+    {
+      "old": "\"$py\" \"$here/fetch_debs.py\" --out \"$cache/debs\" --cache \"$cache/.deb-cache\" glslc >/dev/null",
+      "replacement": "\"$py\" \"$here/fetch_debs.py\" --out \"$cache/debs\" --cache \"$cache/.deb-cache\" glslc spirv-tools >/dev/null"
+    }
+  ],
+  "packaging/android-apk/build_toolchain.py": [
+    {
+      "old": "(debs_dir / 'usr/bin/glslc', 'bin/glslc'),",
+      "replacement": "(debs_dir / 'usr/bin/spirv-val', 'bin/spirv-val'), (debs_dir / 'usr/bin/glslc', 'bin/glslc'),"
+    }
+  ],
+  "nxnative/dm/gfx/tools/shader_split.py": [
+    {
+      "old": "        results.append(('main', uniq, var_pairs(found), {}))",
+      "replacement": "        results.append(('main', uniq, var_pairs(found), {}))\n        # Some engines ship shader libraries in separate NSO modules, not main or RomFS.\n        for module in sorted(Path(mainnso).parent.iterdir()):\n            if module.name in ('main', 'main.npdm') or not module.is_file(): continue\n            with module.open('rb') as f:\n                if f.read(4) != b'NSO0': continue\n            image = nso_image(str(module))\n            label = 'main_module/' + module.name + ('@' + tag if tag else '')\n            extra = []\n            scan_blob(image, label, extra)\n            extra += glslc_shaders(image, label, need=False)\n            extra += embedded_nx_shaders(image, label)\n            extra += raw_shaders(image, label, {c for _, _, c, _ in extra})\n            if extra: results.append((label, uniq_keys(extra), var_pairs(extra), {}))"
+    },
+    {
+      "old": "def main():",
+      "replacement": "from pathlib import Path\n\ndef main():"
+    }
+  ]
+}
