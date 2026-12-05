@@ -25,6 +25,21 @@ with tempfile.TemporaryDirectory() as t:
     try: p.validate_shader_bundle(shader)
     except ValueError: pass
     else: raise AssertionError("Invalid shader bundle accepted")
+    paks=romfs/"Game/Content/Paks"; paks.mkdir(parents=True)
+    (paks/"game.utoc").write_bytes(b"-==--==--==--==-"+bytes(16))
+    (paks/"game.ucas").write_bytes(b"synthetic resource")
+    audio=romfs/"Game/Content/FMOD/Switch"; audio.mkdir(parents=True)
+    (audio/"Master.bank").write_bytes(b"RIFF"+bytes(20))
+    profile=data/"profile/0100000000010000"; profile.mkdir(parents=True)
+    (profile/"shader_map.tsv.conflicts.tsv").write_text("synthetic conflict\n")
+    (data/"port-graphics-mode").write_text("3")
+    # Reject known invalid shader pairs at the actual package entry point.
+    (data/"shaders.dmsv").write_bytes(b"DMSV")
+    (data/"shaders.dmsv.report.json").write_text('{"schema":1,"expected":[],"failed":[]}')
+    try: p.cache_zip(data,romfs,mod,d/"invalid.zip","test.port.game")
+    except ValueError: pass
+    else: raise AssertionError("Invalid bundle published")
+    (data/"shaders.dmsv").unlink(); (data/"shaders.dmsv.report.json").unlink()
     cache=d/"cache.zip"
     size=p.cache_zip(data,romfs,mod,cache,"test.port.game")
     assert p.verify_payload(cache,size,"test.port.game")
@@ -34,6 +49,12 @@ with tempfile.TemporaryDirectory() as t:
         else: raise AssertionError("Mismatched payload accepted")
     with zipfile.ZipFile(cache) as z:
         assert z.testzip() is None
+        audit=json.loads(z.read("port-readiness.json"))
+        assert set(audit["engine_indicators"])=={"Unreal / IoStore indicators","FMOD indicator"}
+        assert audit["shader_conflicts"][0]["nonempty_lines"]==1
+        assert audit["checks"]["rendering"]=="not_tested"
+        assert audit["warning_count"]==1
+        assert "port-graphics-mode" not in z.namelist()
         assert z.read("RomFS/file.bin")==b"asset"*1000
         assert z.read("port-mod/file.bin")==b"mod"
         assert b"@PORT_ROOT@/port-mod" in z.read("env.txt")
