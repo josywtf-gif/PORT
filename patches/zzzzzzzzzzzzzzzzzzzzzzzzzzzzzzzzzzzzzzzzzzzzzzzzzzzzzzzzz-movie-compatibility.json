@@ -40,7 +40,7 @@
     },
     {
       "old": "        if (legacy) {\n            // Bounded sample checksum and alpha check distinguish decoder",
-      "replacement": "        if (legacy) {\n            port_movie_diag_frame(p, w, h, d->out[i].pts);\n            // Bounded sample checksum and alpha check distinguish decoder"
+      "replacement": "        // NV12 now uses the correct SDK3 layout; preserve the mixer evidence trigger.\n        if (d->fmt == MD_FMT_NV12 && port_movie_diag_enabled())\n            atomic_store(&port_movie_diag_live, 1);\n        if (legacy) {\n            port_movie_diag_frame(p, w, h, d->out[i].pts);\n            // Bounded sample checksum and alpha check distinguish decoder"
     }
   ],
   "nxnative/dm/android/gfx_vk_exec_copies.inc": [
