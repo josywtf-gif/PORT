@@ -40,6 +40,9 @@ with tempfile.TemporaryDirectory() as t:
     except ValueError: pass
     else: raise AssertionError("Invalid bundle published")
     (data/"shaders.dmsv").unlink(); (data/"shaders.dmsv.report.json").unlink()
+    # Synthetic PE marker tests transport only, not the native shader validator.
+    dll=b"MZ"+bytes(128)
+    (data/"Lossless.dll").write_bytes(dll)
     cache=d/"cache.zip"
     size=p.cache_zip(data,romfs,mod,cache,"test.port.game")
     assert p.verify_payload(cache,size,"test.port.game")
@@ -55,6 +58,7 @@ with tempfile.TemporaryDirectory() as t:
         assert audit["checks"]["rendering"]=="not_tested"
         assert audit["warning_count"]==1
         assert "port-graphics-mode" not in z.namelist()
+        assert z.read("Lossless.dll")==dll
         assert z.read("RomFS/file.bin")==b"asset"*1000
         assert z.read("port-mod/file.bin")==b"mod"
         assert b"@PORT_ROOT@/port-mod" in z.read("env.txt")
