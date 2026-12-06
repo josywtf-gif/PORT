@@ -69,11 +69,11 @@
       "replacement": "__attribute__((weak)) int dm_framegen_target(void) { return 0; }\n__attribute__((weak)) int dm_framegen_mode(void) { return dm_framegen_target() ? 60 : 2; }"
     },
     {
-      "old": "case OVM_FG_TARGET: return TR(\"Target FPS\", \"目标帧率\");",
-      "replacement": "case OVM_FG_TARGET: return TR(\"Generation mode\", \"生成模式\");"
+      "old": "case OVM_FG_TARGET: return PORT_TR(\"Целевой FPS\", \"Target FPS\", \"目标帧率\");",
+      "replacement": "case OVM_FG_TARGET: return PORT_TR(\"Режим генерации\", \"Generation mode\", \"生成模式\");"
     },
     {
-      "old": "static const char *ovm_target(int i) { return i ? TR(\"No limit\", \"不限帧\") : \"60 FPS\"; }",
+      "old": "static const char *ovm_target(int i) { return i ? PORT_TR(\"Без лимита\", \"No limit\", \"不限帧\") : \"60 FPS\"; }",
       "replacement": "static const char *ovm_target(int i) { return i == 0 ? \"x2\" : i == 1 ? \"x3\" : \"60 FPS\"; }"
     },
     {
