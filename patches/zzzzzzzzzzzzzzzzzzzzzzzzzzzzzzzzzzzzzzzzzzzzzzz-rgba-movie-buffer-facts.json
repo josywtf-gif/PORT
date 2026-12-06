@@ -36,7 +36,7 @@
   "nxnative/dm/android/tools/shader_vk.py": [
     {
       "old": "    if key in FACTS: j.update(FACTS[key])\n    else: j['no_facts'] = True\n    return j, c1",
-      "replacement": "    if key in FACTS: j.update(FACTS[key])\n    else: j['no_facts'] = True\n    # Verified device binding evidence, keyed by shader content (not a broad\n    # engine or GPU heuristic). Explicit profile facts remain authoritative.\n    port_tex_evidence = {\n        '64414a4bc65d8c8d': ('3', '4'),\n        '958a98f45f54c380': ('0',),\n    }\n    if key in port_tex_evidence:\n        j['tex'] = dict(j.get('tex', {}))\n        for slot in port_tex_evidence[key]:\n            j['tex'].setdefault(slot, 'buffer')\n        print(f\"PORT: verified texture buffer facts {key}: {j['tex']}\", flush=True)\n    return j, c1"
+      "replacement": "    if key in FACTS: j.update(FACTS[key])\n    else: j['no_facts'] = True\n    # Verified device binding evidence, keyed by shader content (not a broad\n    # engine or GPU heuristic). Explicit profile facts remain authoritative.\n    port_tex_evidence = {\n        '3be75ef360d1ab54': ('0',),\n        '6d87d48e86bd7f3c': ('0', '1'),\n        '64414a4bc65d8c8d': ('3', '4'),\n        '958a98f45f54c380': ('0',),\n    }\n    if key in port_tex_evidence:\n        j['tex'] = dict(j.get('tex', {}))\n        for slot in port_tex_evidence[key]:\n            j['tex'].setdefault(slot, 'buffer')\n        print(f\"PORT: verified texture buffer facts {key}: {j['tex']}\", flush=True)\n    return j, c1"
     }
   ]
 }
