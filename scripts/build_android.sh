@@ -30,4 +30,4 @@ command -v spirv-val >/dev/null
 python3 "$dest/tests/test_shader_exact_offsets.py"
 bash packaging/android-apk/build_apk.sh debug --payload-ref HEAD --edge-ref HEAD
 cd android
-./gradlew :app:testDebugUnitTest --tests 'com.nx.android.data.ModsTest' --tests 'com.nx.android.data.LogBundleTest' --console=plain
+./gradlew :app:testDebugUnitTest --tests 'com.nx.android.data.ModsTest' --tests 'com.nx.android.data.LogBundleTest' --tests 'com.nx.android.game.SharedLosslessTest' --console=plain
