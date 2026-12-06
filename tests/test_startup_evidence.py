@@ -99,6 +99,60 @@ int main(void) {
                             str(src), "-o", str(exe)], check=True)
             subprocess.run([str(exe)], check=True)
 
+    def test_packed_movie_rgba_frame_bounds_and_black_alpha(self):
+        source = (root / "nxnative/dm/host/hle_movie.c").read_text()
+        start = source.index("static size_t port_movie_frame_bytes(")
+        end = source.index("static void md_format(", start)
+        harness = r"""
+#include <assert.h>
+#include <stdint.h>
+#include <stddef.h>
+#include <string.h>
+#define MD_FMT_ABGR 3
+#define MD_FMT_NV12 4
+""" + source[start:end] + r"""
+int main(void) {
+    assert(port_movie_frame_bytes(3, 1920, 1080) == 8294400);
+    assert(port_movie_frame_bytes(4, 1920, 1080) == 3110400);
+    assert(port_movie_frame_bytes(3, 0, 1) == 0);
+    assert(port_movie_frame_bytes(3, -1, 1) == 0);
+    assert(port_movie_frame_bytes(3, 2147483647, 2) == 0);
+    assert(port_movie_frame_bytes(3, 2147483647, 1) == 0);
+    assert(port_movie_frame_bytes(4, 2147483647, 1) == 0);
+    assert(port_movie_frame_bytes(99, 2, 2) == 0);
+    uint8_t bytes[10]; memset(bytes, 0x55, sizeof bytes);
+    port_movie_black_rgba(bytes + 1, 8);
+    assert(bytes[0] == 0x55 && bytes[9] == 0x55);
+    for (int i = 0; i < 8; ++i) assert(bytes[i + 1] == (i % 4 == 3 ? 255 : 0));
+    return 0;
+}
+"""
+        with tempfile.TemporaryDirectory() as work:
+            src = Path(work) / "movie_rgba.c"
+            exe = Path(work) / "movie_rgba"
+            src.write_text(harness)
+            subprocess.run(["cc", "-std=c99", "-Wall", "-Wextra", "-Werror",
+                            str(src), "-o", str(exe)], check=True)
+            subprocess.run([str(exe)], check=True)
+
+    def test_verified_shader_buffer_evidence_is_scoped_and_preserves_profile(self):
+        import ast
+        source = (root / "nxnative/dm/android/tools/shader_vk.py").read_text()
+        tree = ast.parse(source)
+        job = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "job_for")
+        i = next(i for i, n in enumerate(job.body) if isinstance(n, ast.Assign)
+                 and any(isinstance(t, ast.Name) and t.id == "port_tex_evidence" for t in n.targets))
+        compiled = compile(ast.Module(body=job.body[i:i+2], type_ignores=[]), "<shader evidence>", "exec")
+        def apply(key, facts):
+            local = {"key": key, "j": facts}
+            exec(compiled, {}, local)
+            return local["j"]
+        self.assertEqual(apply("64414a4bc65d8c8d", {"tex": {"1": "2D"}})["tex"],
+                         {"1": "2D", "3": "buffer", "4": "buffer"})
+        self.assertEqual(apply("958a98f45f54c380", {"tex": {}})["tex"], {"0": "buffer"})
+        self.assertEqual(apply("958a98f45f54c380", {"tex": {"0": "2D"}})["tex"], {"0": "2D"})
+        self.assertEqual(apply("0123456789abcdef", {"tex": {}}), {"tex": {}})
+
     def test_plain_success_keeps_existing_profile(self):
         with patch.object(pre, "capture", return_value=(0,"ok")):
             self.assertEqual(pre.recover_capture(None,None,None,None,None,None,None,
