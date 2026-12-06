@@ -1,0 +1,16 @@
+{
+  "nxnative/dm/host/hle_audren.c": [
+    {
+      "old": "    static uint64_t last_r = ~0ull;",
+      "replacement": "    static _Atomic uint64_t last_r = ~0ull;"
+    },
+    {
+      "old": "        pthread_mutex_lock(&g_order_mu);   // render and queue as one step against the render thread's choice (render_main); a frame the render thread finished meanwhile counts\n        if (atomic_load(&g_renders) == last_r) {\n            if (t - atomic_load(&g_cq_head) < CQ) { render_once(sys, g_cq[t % CQ], &g_cq_n[t % CQ]); atomic_store(&g_cq_tail, t + 1); }\n            else render_once(sys, NULL, NULL);   // still full (the output stopped): render anyway, output discarded\n        }",
+      "replacement": "        pthread_mutex_lock(&g_order_mu);   // serialize the queue decision with render_main and other updates\n        t = atomic_load(&g_cq_tail);   // another update may have queued a frame while we waited\n        if (atomic_load(&g_open) && atomic_load(&g_renders) == atomic_load(&last_r)) {\n            if (t - atomic_load(&g_cq_head) < CQ) {\n                g_cq_n[t % CQ] = 0;   // never replay samples from a previous use of this slot\n                Result rc = render_once(sys, g_cq[t % CQ], &g_cq_n[t % CQ]);\n                if (rc == RES_OK) atomic_store(&g_cq_tail, t + 1);\n            }\n            else render_once(sys, NULL, NULL);   // still full: keep SDK effect initialization, do not overwrite queued audio\n        }"
+    },
+    {
+      "old": "        if (!gen20 && update_lock(&mu_off, &os_mutex) && os_mutex) { lock = gsym(\"_ZN2nn2os9LockMutexEPNS0_9MutexTypeE\"); unlock = gsym(\"_ZN2nn2os11UnlockMutexEPNS0_9MutexTypeE\"); }\n        else { lock = gsym(\"_ZN2nn2os12SdkMutexType4LockEv\"); unlock = gsym(\"_ZN2nn2os12SdkMutexType6UnlockEv\"); }\n        LOG(\"audren: AudioRenderSystem in the SDK %s layout (update lock %s at +%#zx)\", gen20 ? \"20\" : \"16\", os_mutex ? \"nn::os::MutexType\" : \"SdkMutexType\", mu_off);",
+      "replacement": "        int detected_lock = !gen20 && update_lock(&mu_off, &os_mutex);\n        int sdk = dm_sdk_major();\n        // Never write a newer SDK's guessed lock into a known older object's fields.\n        // Old games need a mutex offset and ABI evidenced by their actual Update code.\n        if (DM_SDK_OLD(sdk) && !detected_lock) {\n            static int warned;\n            if (!warned++) LOG(\"[RED] PORT audren: SDK %d update-lock layout unverified; refusing guessed mutex offset\", sdk);\n            return RES_FAIL;\n        }\n        if (detected_lock && os_mutex) { lock = gsym(\"_ZN2nn2os9LockMutexEPNS0_9MutexTypeE\"); unlock = gsym(\"_ZN2nn2os11UnlockMutexEPNS0_9MutexTypeE\"); }\n        else { lock = gsym(\"_ZN2nn2os12SdkMutexType4LockEv\"); unlock = gsym(\"_ZN2nn2os12SdkMutexType6UnlockEv\"); }\n        LOG(\"audren: SDK %d command ABI %s (update lock %s at +%#zx, %s)\", sdk, gen20 ? \"span\" : \"pointer/size\", os_mutex ? \"nn::os::MutexType\" : \"SdkMutexType\", mu_off, detected_lock ? \"decoded from guest\" : \"existing newer layout\");"
+    }
+  ]
+}
