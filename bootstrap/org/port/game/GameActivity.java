@@ -208,7 +208,7 @@ public class GameActivity extends NativeActivity {
                     }).show();
             }).setNegativeButton("Отмена",null).show();
     }
-    private void copyGraphicsDiagnostics() {
+    private void copyDiagnostics(boolean audio) {
         new Thread(() -> {
             try {
                 File log=new File(getExternalFilesDir(null),"port-payload/log.txt");
@@ -228,6 +228,7 @@ public class GameActivity extends NativeActivity {
                             lower.contains("[vk] driver ")||lower.contains("swapchain")||lower.contains("env.txt:")||
                             lower.contains("vulkan driver")||lower.contains("crash")||lower.contains("device lost")||lower.contains("port draw_")||
                             lower.contains("port dummy_texture")||lower.contains("port graphics mode");
+                        if(audio) important=lower.contains("port audio")||lower.contains("audio #")||lower.contains("aaudio")||lower.contains("audioout")||lower.contains("underrun")||lower.contains("audren");
                         if(!important) continue;
                         found++;
                         if(line.length()>600) line=line.substring(0,600);
@@ -235,12 +236,12 @@ public class GameActivity extends NativeActivity {
                         else { if(recent.size()>=26) recent.removeFirst(); recent.addLast(line); }
                     }
                 }
-                String report="PORT — диагностика графики ("+found+" строк)\n"+String.join("\n",initial)+
+                String report="PORT — диагностика "+(audio?"звука":"графики")+" ("+found+" строк)\n"+String.join("\n",initial)+
                     "\n--- последние сообщения ---\n"+String.join("\n",recent);
                 runOnUiThread(()->{
                     android.content.ClipboardManager clipboard=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
-                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("PORT graphics diagnostics",report));
-                    notice("Диагностика графики скопирована. Вставьте её в сообщение.");
+                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText(audio?"PORT audio diagnostics":"PORT graphics diagnostics",report));
+                    notice("Диагностика "+(audio?"звука":"графики")+" скопирована. Вставьте её в сообщение.");
                 });
             } catch(Exception e) { runOnUiThread(()->notice(e.getMessage())); }
         },"port-graphics-log").start();
@@ -271,6 +272,7 @@ public class GameActivity extends NativeActivity {
             labels.add("Режим совместимости графики"); values.add("compat");
             labels.add("Сохранить полный диагностический ZIP"); values.add("report");
             labels.add("Скопировать диагностику графики"); values.add("graphics");
+            labels.add("Скопировать диагностику звука"); values.add("audio");
             labels.add("Скопировать журнал запуска"); values.add("log");
             new AlertDialog.Builder(this).setTitle("Vulkan-драйвер")
                 .setSingleChoiceItems(labels.toArray(new String[0]),Math.max(0,values.indexOf(choice)),(d,which)->{
@@ -278,7 +280,8 @@ public class GameActivity extends NativeActivity {
                     String value=values.get(which);
                     if("compat".equals(value)) { openGraphicsModes(); }
                     else if("report".equals(value)) { saveDiagnostics(); }
-                    else if("graphics".equals(value)) { copyGraphicsDiagnostics(); }
+                    else if("graphics".equals(value)) { copyDiagnostics(false); }
+                    else if("audio".equals(value)) { copyDiagnostics(true); }
                     else if("log".equals(value)) { sharePortRuntimeLog(); }
                     else if("import".equals(value)) {
                         Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);
