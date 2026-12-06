@@ -28,6 +28,7 @@ python3 "$root/tests/test_mod_shaders.py" "$dest"
 command -v spirv-as >/dev/null
 command -v spirv-val >/dev/null
 python3 "$dest/tests/test_shader_exact_offsets.py"
+python3 "$dest/tests/test_vk_present_timing.py"
 bash packaging/android-apk/build_apk.sh debug --payload-ref HEAD --edge-ref HEAD
 cd android
 ./gradlew :app:testDebugUnitTest --tests 'com.nx.android.data.ModsTest' --tests 'com.nx.android.data.LogBundleTest' --tests 'com.nx.android.game.SharedLosslessTest' --console=plain
