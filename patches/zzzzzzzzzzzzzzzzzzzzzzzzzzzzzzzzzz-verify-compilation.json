@@ -1,0 +1,24 @@
+{
+  "porter/phone_port.py": [
+    {
+      "old": "        if (note := product_cache.reused(kf, key, self.dmsv, companions=(published_report,))) is not None:\n            PROG.end(f'{note}, reused (inputs unchanged)'); return",
+      "replacement": "        if (note := product_cache.reused(kf, key, self.dmsv, companions=(published_report,))) is not None:\n            import shader_products\n            try:\n                _, _, cached_complete = shader_products.check_bundle(self.dmsv, json.loads(published_report.read_text(encoding='utf-8')))\n            except (OSError, ValueError, TypeError, KeyError):\n                cached_complete = False\n            if cached_complete:\n                PROG.end(f'{note}, reused (inputs unchanged)')\n                if self.port_startup_error:\n                    raise BuildError('PORT: проверка запуска не пройдена: ' + self.port_startup_error)\n                return\n            say('PORT: неполный пакет шейдеров; повторяем трансляцию с сохранёнными контрольными точками')"
+    },
+    {
+      "old": "        for d in (self.work / 'tmp').glob('shvk_*'): nsp.rmtree(d)   # the translator's work folders",
+      "replacement": "        for d in (self.work / 'tmp').glob('shvk_*'): nsp.rmtree(d)   # the translator's work folders\n        # Persist translation products and receipts before failing. The next check\n        # resumes from the resource and per-shader caches, not a clean extraction.\n        errors = []\n        if not complete:\n            errors.append(f'не проверено шейдеров: {expected - count:,}')\n        if self.port_startup_error:\n            errors.append('проверка запуска: ' + self.port_startup_error)\n        if errors:\n            raise BuildError('PORT: компиляция не готова; ' + '; '.join(errors))"
+    }
+  ],
+  "android/app/src/main/java/com/nx/android/feature/gamedetail/GameDetailScreen.kt": [
+    {
+      "old": "text = { Text(locale.str(R.string.lib_rebuild_port_action)) },",
+      "replacement": "text = { Text(if (e.pack != null) \"Проверить компиляцию\" else locale.str(R.string.lib_rebuild_port_action)) },"
+    }
+  ],
+  "android/app/src/main/java/com/nx/android/feature/builds/BuildsScreen.kt": [
+    {
+      "old": "CapsuleButton(stringResource(R.string.builds_start_action), {\n                    actions.onStartPort(f, cfg)",
+      "replacement": "CapsuleButton(if (status == GameStatus.DONE) \"Проверить компиляцию\" else stringResource(R.string.builds_start_action), {\n                    actions.onStartPort(f, cfg)"
+    }
+  ]
+}
