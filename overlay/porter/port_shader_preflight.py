@@ -99,3 +99,32 @@ def capture(host, patched, romfs, aoc, table, dest, work, log, base_env, known=N
         return count, detail or (f"startup sample: at least {frames} presentations" if frames else "startup sample: no presentations observed")
     finally:
         shutil.rmtree(work, ignore_errors=True)
+
+def recover_capture(host, patched, romfs, aoc, table, dest, work, log, base_env, known=None, timeout=60):
+    """One bounded repair attempt, only for a proven unsupported sparse mapping.
+    The ordinary path remains first; no guessed profile changes or infinite retry.
+    A headless sample is not GPU rendering certification.
+    """
+    log = Path(log)
+    env = dict(base_env)
+    env.pop("DM_PORT_SPARSE_RETRY", None)
+    def run(where, flags):
+        return capture(host, patched, romfs, aoc, table, dest, work, where,
+                       flags, known=known, timeout=timeout, require_present=True)
+    try:
+        count, detail = run(log, env)
+        return count, detail, {}
+    except ValueError:
+        if not log.is_file():
+            raise
+        with log.open("r", errors="replace") as stream:
+            sparse_failure = any("MapVirtual: non-contiguous mapping" in line for line in stream)
+        if not sparse_failure:
+            raise
+    retry_log = log.with_name(log.stem + "-sparse" + log.suffix)
+    flags = {"DM_PORT_SPARSE_RETRY": "1"}
+    count, detail = run(retry_log, dict(env, **flags))
+    with retry_log.open("r", errors="replace") as stream:
+        if any("MapVirtual: non-contiguous mapping" in line or "PORT_MAP_RANGE_INVALID" in line for line in stream):
+            raise ValueError("Sparse recovery still has rejected mappings; see " + retry_log.name)
+    return count, detail, flags
