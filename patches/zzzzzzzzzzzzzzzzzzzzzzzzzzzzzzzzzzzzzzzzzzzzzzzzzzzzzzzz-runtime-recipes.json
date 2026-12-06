@@ -20,5 +20,11 @@
       "old": "    g_prec = fopen(path, \"wb\"); if (g_prec) { fwrite(hdr, sizeof hdr, 1, g_prec); if (g_pw_n) fwrite(g_pw, sizeof(pkey), g_pw_n, g_prec); fflush(g_prec); }",
       "replacement": "    // Rewrite transactionally: a failed allocation or interrupted compaction must not erase the old recipes.\n    char partial[1056]; int pn = snprintf(partial, sizeof partial, \"%s.part\", path);\n    if (!__atomic_load_n(&g_prec_failed, __ATOMIC_ACQUIRE) && pn > 0 && (size_t)pn < sizeof partial) {\n        FILE *out = fopen(partial, \"wb\");\n        if (out) {\n            int ok = fwrite(hdr, sizeof hdr, 1, out) == 1;\n            if (ok && g_pw_n) ok = fwrite(g_pw, sizeof(pkey), g_pw_n, out) == g_pw_n;\n            if (fflush(out) != 0) ok = 0;\n            if (fclose(out) != 0) ok = 0;\n            if (ok && rename(partial, path) == 0) g_prec = fopen(path, \"ab\");\n            else remove(partial);\n        }\n    }\n    if (!g_prec) VKLOG(\"PORT graphics recipes: record unavailable; existing file not truncated\");"
     }
+  ],
+  "nxnative/dm/android/gfx_vk_present.c": [
+    {
+      "old": "    int eligible = wants_fg && refresh_ns && ticket >= retry_at;",
+      "replacement": "    if (getenv(\"PORT_STANDALONE\")) {\n        // A zero target means automatic x2/x3, not necessarily disabled.\n        static int previous_flags = -1, previous_mode = -1, previous_output = -1;\n        int flags = !!enabled | (!!wants_fg << 1) | (!!movie << 2) | (!!held << 3) | (!!ready_ns << 4) | (!!g_pace_on << 5) | (!!refresh_ns << 6);\n        if (flags != previous_flags || fg_mode != previous_mode || output_fps != previous_output) {\n            VKLOG(\"PORT FG: enabled=%d mode=%d wants=%d movie=%d held=%d ready=%d pacing=%d refresh_hz=%.2f usable=%d\",\n                !!enabled,fg_mode,!!wants_fg,!!movie,!!held,!!ready_ns,!!g_pace_on,refresh_ns ? 1e9 / refresh_ns : 0.0,output_fps);\n            previous_flags=flags; previous_mode=fg_mode; previous_output=output_fps;\n        }\n    }\n    int eligible = wants_fg && refresh_ns && ticket >= retry_at;"
+    }
   ]
 }

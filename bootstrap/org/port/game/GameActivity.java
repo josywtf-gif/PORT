@@ -174,6 +174,19 @@ public class GameActivity extends NativeActivity {
                     // Recipes are portable pipeline state, not the driver-specific binary cache.
                     writeReportFile(zip,root,"vk_pipelines.bin",16L*1024*1024,m);
                     writeReportFile(zip,root,"vk_compute_pipes.bin",4L*1024*1024,m);
+                    // Collect the actual conflict tables, not only their row count.
+                    File[] profiles=new File(root,"profile").listFiles();
+                    int tables=0;
+                    if(profiles!=null) {
+                        Arrays.sort(profiles,Comparator.comparing(File::getName));
+                        for(File profile:profiles) {
+                            if(!profile.getName().matches("[0-9a-fA-F]{16}") || !profile.isDirectory()) continue;
+                            String name="profile/"+profile.getName()+"/shader_map.tsv.conflicts.tsv";
+                            if(!new File(root,name).isFile()) continue;
+                            if(tables++>=16) { m.append("conflict tables: export limit reached\n"); break; }
+                            writeReportFile(zip,root,name,2L*1024*1024,m);
+                        }
+                    }
                     zip.putNextEntry(new java.util.zip.ZipEntry("summary.txt"));
                     zip.write(m.toString().getBytes(StandardCharsets.UTF_8)); zip.closeEntry();
                 }
