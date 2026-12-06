@@ -40,7 +40,7 @@
   "nxnative/dm/android/gfx_vk_lsfg.c": [
     {
       "old": "    int initialized, ready;",
-      "replacement": "    int initialized, ready, pending_third;"
+      "replacement": "    int initialized, ready, pending_third, uniform_phase;"
     },
     {
       "old": ".usage = VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT,",
@@ -52,7 +52,7 @@
     },
     {
       "old": "    if (!fg.initialized) initialize_images(cb);\n    VkImageBlit copy = {",
-      "replacement": "    const int follow = interpolate == 3;\n    unsigned slot = follow ? (fg.slot + PLANS - 1) % PLANS : fg.slot;\n    if (follow && !vk_lsfg_can_followup()) return VK_NULL_HANDLE;\n    if (!fg.initialized) initialize_images(cb);\n    // Keep uniform updates ordered on the GPU; no host writes racing in-flight passes.\n    if (interpolate) {\n        VkMemoryBarrier before = {.sType=VK_STRUCTURE_TYPE_MEMORY_BARRIER,\n            .srcAccessMask=VK_ACCESS_UNIFORM_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_TRANSFER_READ_BIT,\n            .dstAccessMask=VK_ACCESS_TRANSFER_WRITE_BIT};\n        vkCmdPipelineBarrier(cb, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 1, &before, 0, NULL, 0, NULL);\n        float fraction = interpolate == 2 ? 1.0f/3.0f : follow ? 2.0f/3.0f : 0.5f;\n        for (unsigned i = 1; i < CONSTANTS; ++i) {\n            lsfg_constants constants = {.first=i==FIRST_GAMMA, .first_secondary=i==FIRST_DELTA,\n                .inverse_scale=2.0f, .timestamp=fraction, .ui_threshold=0.5f};\n            vkCmdUpdateBuffer(cb, fg.constants, i*fg.constant_stride, sizeof constants, &constants);\n        }\n        VkMemoryBarrier after = {.sType=VK_STRUCTURE_TYPE_MEMORY_BARRIER,\n            .srcAccessMask=VK_ACCESS_TRANSFER_WRITE_BIT, .dstAccessMask=VK_ACCESS_UNIFORM_READ_BIT};\n        vkCmdPipelineBarrier(cb, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, 1, &after, 0, NULL, 0, NULL);\n    }\n    fg.pending_third = interpolate == 2;\n    VkImageBlit copy = {"
+      "replacement": "    const int follow = interpolate == 3;\n    unsigned slot = follow ? (fg.slot + PLANS - 1) % PLANS : fg.slot;\n    if (follow && !vk_lsfg_can_followup()) return VK_NULL_HANDLE;\n    if (!fg.initialized) initialize_images(cb);\n    // Keep uniform updates ordered on the GPU; no host writes racing in-flight passes.\n    if (interpolate && interpolate != (fg.uniform_phase ? fg.uniform_phase : 1)) {\n        fg.uniform_phase = interpolate;\n        VkMemoryBarrier before = {.sType=VK_STRUCTURE_TYPE_MEMORY_BARRIER,\n            .srcAccessMask=VK_ACCESS_UNIFORM_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_TRANSFER_READ_BIT,\n            .dstAccessMask=VK_ACCESS_TRANSFER_WRITE_BIT};\n        vkCmdPipelineBarrier(cb, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 1, &before, 0, NULL, 0, NULL);\n        float fraction = interpolate == 2 ? 1.0f/3.0f : follow ? 2.0f/3.0f : 0.5f;\n        for (unsigned i = 1; i < CONSTANTS; ++i) {\n            lsfg_constants constants = {.first=i==FIRST_GAMMA, .first_secondary=i==FIRST_DELTA,\n                .inverse_scale=2.0f, .timestamp=fraction, .ui_threshold=0.5f};\n            vkCmdUpdateBuffer(cb, fg.constants, i*fg.constant_stride, sizeof constants, &constants);\n        }\n        VkMemoryBarrier after = {.sType=VK_STRUCTURE_TYPE_MEMORY_BARRIER,\n            .srcAccessMask=VK_ACCESS_TRANSFER_WRITE_BIT, .dstAccessMask=VK_ACCESS_UNIFORM_READ_BIT};\n        vkCmdPipelineBarrier(cb, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, 1, &after, 0, NULL, 0, NULL);\n    }\n    fg.pending_third = interpolate == 2;\n    VkImageBlit copy = {"
     },
     {
       "old": "    vkCmdBlitImage(cb, source, VK_IMAGE_LAYOUT_GENERAL, fg.input[fg.slot % 2]->image, VK_IMAGE_LAYOUT_GENERAL, 1, &copy, VK_FILTER_NEAREST);",
@@ -147,6 +147,24 @@
     {
       "old": "        if (!swap_make() || present_window(im, crop, step, ticket, PRESENT_AFTER_MIDPOINT) == PRESENT_FAILED)\n            outcome = FG_PRESENT_FAILED;",
       "replacement": "        if (mode == PRESENT_CAPTURE_THIRD) {\n            if (!swap_make() || present_window(im, crop, step, 0, PRESENT_SECOND_THIRD) != PRESENT_GENERATED) {\n                outcome = FG_PRESENT_FAILED;\n                vk_lsfg_forget();\n            }\n        }\n        // The real frame is always submitted, including after a failed second generated frame.\n        if (!swap_make() || present_window(im, crop, step, ticket, PRESENT_AFTER_MIDPOINT) == PRESENT_FAILED)\n            outcome = FG_PRESENT_FAILED;"
+    },
+    {
+      "old": "    uint32_t idx; VkResult r = vkAcquireNextImageKHR(V.dev, g_swap, wt, g_acq[k], VK_NULL_HANDLE, &idx);\n    if (r == VK_ERROR_OUT_OF_DATE_KHR) { swap_destroy(); if (!swap_make()) return PRESENT_FAILED; r = vkAcquireNextImageKHR(V.dev, g_swap, wt, g_acq[k], VK_NULL_HANDLE, &idx); }",
+      "replacement": "    if (mode == PRESENT_SECOND_THIRD && !vk_lsfg_can_followup()) return PRESENT_NO_HISTORY;\n    uint32_t idx; VkResult r = vkAcquireNextImageKHR(V.dev, g_swap, wt, g_acq[k], VK_NULL_HANDLE, &idx);\n    if (r == VK_ERROR_OUT_OF_DATE_KHR) { swap_destroy(); if (mode == PRESENT_SECOND_THIRD) return PRESENT_NO_HISTORY; if (!swap_make()) return PRESENT_FAILED; r = vkAcquireNextImageKHR(V.dev, g_swap, wt, g_acq[k], VK_NULL_HANDLE, &idx); }"
+    }
+  ],
+  "tests/test_vk_present_timing.py": [
+    {
+      "old": "static int dm_framegen_target(void) { return goal; }",
+      "replacement": "static int dm_framegen_target(void) { return goal; }\nstatic int test_mode, third_frames;\nstatic int dm_framegen_mode(void) { return test_mode ? test_mode : goal ? 60 : 2; }"
+    },
+    {
+      "old": "    if (m == PRESENT_CAPTURE) { captures++; return PRESENT_GENERATED; }",
+      "replacement": "    if (m == PRESENT_CAPTURE || m == PRESENT_CAPTURE_THIRD) { captures++; return PRESENT_GENERATED; }\n    if (m == PRESENT_SECOND_THIRD) { third_frames++; return PRESENT_GENERATED; }"
+    },
+    {
+      "old": "    assert(framegen_followup_deadline(1000000000ull, .025) == 1025000000ull);\n    assert(forgets > 0);",
+      "replacement": "    fail_setup = 0; available = 1; goal = 0; test_mode = 3;\n    platform_refresh = 11111111; third_frames = 0; run_frames();\n    assert(captures > 0 && third_frames == captures && followups == captures);\n    platform_refresh = 16666667; third_frames = 0; run_frames();\n    assert(captures > 0 && third_frames == 0 && followups == captures);\n    assert(framegen_followup_deadline(1000000000ull, .025) == 1025000000ull);\n    assert(forgets > 0);"
     }
   ]
 }
