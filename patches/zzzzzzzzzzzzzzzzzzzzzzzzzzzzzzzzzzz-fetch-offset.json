@@ -1,0 +1,22 @@
+{
+  "nxnative/dm/android/tools/spv_texture_offsets.py": [
+    {
+      "old": "for x in code if 87 <= opcode(x) <= 94]",
+      "replacement": "for x in code if 87 <= opcode(x) <= 95]"
+    },
+    {
+      "old": "explicit = opcode(sample) in (88, 90, 92, 94)",
+      "replacement": "explicit = opcode(sample) in (88, 90, 92, 94, 95)  # integer fetch has no implicit derivatives"
+    },
+    {
+      "old": "if 87 <= opcode(x) <= 94 and x[2] in replacements:",
+      "replacement": "if 87 <= opcode(x) <= 95 and x[2] in replacements:"
+    }
+  ],
+  "tests/test_shader_exact_offsets.py": [
+    {
+      "old": "    def test_separate_texture_and_sampler_combine_inside_each_case(self):",
+      "replacement": "    def test_fetch_dynamic_offset_preserves_integer_coordinate_lod_and_array_layer(self):\n        for dim in (\"2D\", \"2D_ARRAY\"):\n            with self.subTest(dim=dim):\n                source = ASSEMBLY.replace(\"%coord = OpConstantComposite %float2 %fhalf %fhalf\", \"%coord = OpConstantComposite %int2 %zero %zero\")\n                if dim == \"2D_ARRAY\":\n                    source = source.replace(\"%image = OpTypeImage %float 2D 0 0 0 1 Unknown\", \"%image = OpTypeImage %float 2D 0 1 0 1 Unknown\")\n                    source = source.replace(\"%coord = OpConstantComposite %int2 %zero %zero\", \"%int3 = OpTypeVector %int 3\\n%coord = OpConstantComposite %int3 %zero %zero %one\")\n                source = source.replace(\"%color = OpImageSampleExplicitLod %float4 %loaded %coord Lod|Offset %lod %offset\", \"%im = OpImage %image %loaded\\n%color = OpImageFetch %float4 %im %coord Lod|Offset %zero %offset\")\n                code = self.validate(self.assemble(source))\n                fetch = [x for x in code if vk.opcode(x) == 95]\n                self.assertEqual(len(fetch), 4)\n                self.assertEqual({x[5] for x in fetch}, {10})\n                self.assertFalse(any(vk.opcode(x) in (87, 88, 103, 104, 105) for x in code))\n\n    def test_separate_texture_and_sampler_combine_inside_each_case(self):"
+    }
+  ]
+}
