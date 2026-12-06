@@ -53,6 +53,15 @@ class ImportTest(unittest.TestCase):
             with self.assertRaises(ValueError): invoke()
             self.assertFalse(work.exists())
 
+    def test_crash_after_present_is_not_ready_even_on_zero_exit(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d); host=root/"host"; work=root/"scratch"
+            for exit_code in (0,139):
+                host.write_text("#!"+sys.executable+"\nprint('PORT_PREFLIGHT_PRESENT 120')\nprint('[dm] CRASH sig=11 addr=0')\nraise SystemExit("+str(exit_code)+")\n")
+                with self.assertRaisesRegex(ValueError, "CRASH sig=11"):
+                    capture(host,root,root,None,root/"map",root/"captures",work,root/"log",dict(__import__("os").environ),require_present=True,timeout=5)
+                self.assertFalse(work.exists())
+
     def test_existing_nvn_progress_is_recognized(self):
         with tempfile.TemporaryDirectory() as d:
             root=Path(d); host=root/"host"; work=root/"scratch"
