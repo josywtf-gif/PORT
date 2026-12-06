@@ -1,0 +1,20 @@
+{
+  "nxnative/dm/games/profile_guess.py": [
+    {
+      "old": "def facts_of(exefs, romfs):",
+      "replacement": "def sdk_identity(versions_by_module):\n    \"\"\"Use the loaded SDK module rather than the oldest linked library marker.\"\"\"\n    versions = versions_by_module.get('sdk', set())\n    origin = 'sdk'\n    if not versions:\n        versions = versions_by_module.get('main', set())\n        origin = 'main'\n    majors = {int(v.split('_')[0]) for v in versions if v.split('_')[0].isdigit()}\n    return (next(iter(majors)), origin) if len(majors) == 1 else (0, 'ambiguous' if majors else 'unknown')\n\n\ndef facts_of(exefs, romfs):"
+    },
+    {
+      "old": "        F['sdkver'] |= {v.decode() for v in re.findall(rb'(?i)NintendoSDK_nnSdk-([0-9_]+)', img)}   # SDK 12 spells it NintendoSdk_, SDK 16 NintendoSDK_",
+      "replacement": "        versions = {v.decode() for v in re.findall(rb'(?i)NintendoSDK_nnSdk-([0-9_]+)', img)}\n        F['sdkver'] |= versions\n        F.setdefault('sdk_by_module', {})[p.name] = versions"
+    },
+    {
+      "old": "    major = {v.split('_')[0] for v in F['sdkver']}\n    F['sdk'] = min((int(v) for v in major if v.isdigit()), default=0)",
+      "replacement": "    F['sdk'], F['sdk_origin'] = sdk_identity(F.get('sdk_by_module', {}))"
+    },
+    {
+      "old": "print(f'SDK {F[\"sdk\"]}, system resource",
+      "replacement": "print(f'SDK {F[\"sdk\"]} ({F.get(\"sdk_origin\", \"unknown\")}), system resource"
+    }
+  ]
+}
