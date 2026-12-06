@@ -7,8 +7,8 @@
   ],
   "android/app/src/main/java/com/nx/android/data/GameApkExportServiceImpl.kt": [
     {
-      "old": "        val built = exporter.build(game.pack, apk, keyFile(), driver, nextOffset(game.titleId), packageName,",
-      "replacement": "        // Share the user's DLL with each locally exported pack. Never load its Windows code.\n        val sharedFg = com.nx.android.game.SharedLossless.storeFile(context.getExternalFilesDir(null) ?: context.filesDir)\n        if (com.nx.android.game.SharedLossless.looksValid(sharedFg)) {\n            val gameFg = File(game.pack, com.nx.android.game.SharedLossless.FILE_NAME)\n            if (!com.nx.android.game.SharedLossless.store(gameFg, sharedFg))\n                return fail(\"Не удалось добавить Lossless.dll в пакет игры\")\n        }\n        val built = exporter.build(game.pack, apk, keyFile(), driver, nextOffset(game.titleId), packageName,"
+      "old": "        val dataBytes = dataBytes(game, romfs) + (overlay.romfs?.let { GameApkExport.treeBytes(it) } ?: 0L)",
+      "replacement": "        // Share the user's DLL with each locally exported pack. Never load its Windows code.\n        val sharedFg = com.nx.android.game.SharedLossless.storeFile(context.getExternalFilesDir(null) ?: context.filesDir)\n        if (com.nx.android.game.SharedLossless.looksValid(sharedFg)) {\n            val gameFg = File(game.pack, com.nx.android.game.SharedLossless.FILE_NAME)\n            if (!com.nx.android.game.SharedLossless.store(gameFg, sharedFg))\n                return fail(\"Не удалось добавить Lossless.dll в пакет игры\")\n        }\n        val dataBytes = dataBytes(game, romfs) + (overlay.romfs?.let { GameApkExport.treeBytes(it) } ?: 0L)"
     }
   ],
   "nxnative/dm/android/front_android.c": [
