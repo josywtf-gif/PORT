@@ -135,6 +135,53 @@ int main(void) {
                             str(src), "-o", str(exe)], check=True)
             subprocess.run([str(exe)], check=True)
 
+    def test_movie_ambiguous_avcc_length_prefix(self):
+        source = (root / "nxnative/dm/android/movie_avc.c").read_text()
+        start = source.index("static size_t next_sc(")
+        end = source.index("static void ps_only(", start)
+        harness = r"""
+#define _POSIX_C_SOURCE 200809L
+#include <stdint.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <assert.h>
+""" + source[start:end] + r"""
+static void record(void *ctx, const uint8_t *nal, size_t len) {
+    size_t *got = ctx;
+    assert(nal[0] == 0x65);
+    *got = len;
+}
+int main(void) {
+    uint8_t avcc[304] = {0, 0, 1, 44, 0x65};
+    memset(avcc + 5, 0x55, sizeof avcc - 5);
+    uint8_t annexb[] = {0, 0, 0, 1, 0x65, 0x55};
+    uint8_t invalid[] = {0, 0, 1, 44, 0x65};
+    size_t got = 0;
+    assert(port_movie_avcc_unit(avcc, sizeof avcc));
+    assert(!port_movie_avcc_unit(annexb, sizeof annexb));
+    assert(!port_movie_avcc_unit(invalid, sizeof invalid));
+    assert(setenv("PORT_MOVIE_SOFTWARE_AVC", "1", 1) == 0);
+    each_nal(avcc, sizeof avcc, record, &got);
+    assert(got == 300);
+    got = 0;
+    each_nal(annexb, sizeof annexb, record, &got);
+    assert(got == 2);
+    assert(unsetenv("PORT_MOVIE_SOFTWARE_AVC") == 0);
+    got = 0;
+    each_nal(annexb, sizeof annexb, record, &got);
+    assert(got == 2);
+    return 0;
+}
+"""
+        with tempfile.TemporaryDirectory() as work:
+            src = Path(work) / "movie_nal.c"
+            exe = Path(work) / "movie_nal"
+            src.write_text(harness)
+            subprocess.run(["cc", "-std=c99", "-Wall", "-Wextra", "-Werror",
+                            str(src), "-o", str(exe)], check=True)
+            subprocess.run([str(exe)], check=True)
+
     def test_verified_shader_buffer_evidence_is_scoped_and_preserves_profile(self):
         import ast
         source = (root / "nxnative/dm/android/tools/shader_vk.py").read_text()
