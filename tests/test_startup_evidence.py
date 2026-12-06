@@ -149,6 +149,11 @@ int main(void) {
             return local["j"]
         self.assertEqual(apply("64414a4bc65d8c8d", {"tex": {"1": "2D"}})["tex"],
                          {"1": "2D", "3": "buffer", "4": "buffer"})
+        self.assertEqual(apply("3be75ef360d1ab54", {"tex": {}})["tex"], {"0": "buffer"})
+        self.assertEqual(apply("6d87d48e86bd7f3c", {"tex": {"2": "2D"}})["tex"],
+                         {"0": "buffer", "1": "buffer", "2": "2D"})
+        self.assertEqual(apply("6d87d48e86bd7f3c", {"tex": {"1": "2D"}})["tex"],
+                         {"0": "buffer", "1": "2D"})
         self.assertEqual(apply("958a98f45f54c380", {"tex": {}})["tex"], {"0": "buffer"})
         self.assertEqual(apply("958a98f45f54c380", {"tex": {"0": "2D"}})["tex"], {"0": "2D"})
         self.assertEqual(apply("0123456789abcdef", {"tex": {}}), {"tex": {}})
