@@ -53,6 +53,7 @@ def capture(host, patched, romfs, aoc, table, dest, work, log, base_env, known=N
                 if p.poll() is None: p.kill(); p.wait()
         frames = 0
         capture_failed = False
+        fatal = ""
         with Path(log).open("r", errors="replace") as stream:
             for line in stream:
                 match = re.search(r"PORT_PREFLIGHT_PRESENT (\d+)", line)
@@ -60,10 +61,12 @@ def capture(host, patched, romfs, aoc, table, dest, work, log, base_env, known=N
                 # Older/null hosts report the NVN frame counter rather than the backend marker.
                 match = re.search(r"\[nvn\] (?:timing|on-screen) up to frame (\d+):", line)
                 if match: frames = max(frames, int(match[1]))
+                if re.search(r"\bCRASH sig=\d+\b", line):
+                    fatal = line.strip()[:500]
                 if "PORT_PREFLIGHT_CAPTURE_LIMIT" in line or "PORT_PREFLIGHT_CAPTURE_WRITE_ERROR" in line: capture_failed = True
         if capture_failed: raise ValueError("Shader discovery reached a capture limit or write failure")
-        if require_present and (frames == 0 or detail):
-            raise ValueError("Isolated startup probe did not complete successfully: " + (detail or "no presentation observed"))
+        if fatal:
+            detail = fatal + ("; " + detail if detail else "")
         count = 0
         total = 0
         files = sorted(incoming.glob("*.bin"))
@@ -91,6 +94,8 @@ def capture(host, patched, romfs, aoc, table, dest, work, log, base_env, known=N
                     partial.write_bytes(b); partial.replace(target)
                 finally: partial.unlink(missing_ok=True)
                 count += 1
+        if require_present and (frames == 0 or detail):
+            raise ValueError("Isolated startup probe did not complete successfully: " + (detail or "no presentation observed"))
         return count, detail or (f"startup sample: at least {frames} presentations" if frames else "startup sample: no presentations observed")
     finally:
         shutil.rmtree(work, ignore_errors=True)
