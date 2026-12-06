@@ -192,10 +192,13 @@ def cache_zip(data, romfs, mod, out, package, driver=None, progress=lambda n: No
     man["package"] = package
     for key in ("romfs_at", "host", "exe", "runtime", "built_from"):
         man.pop(key, None)
-    # Little Nightmares' SDK3 CPU movie path: test linear software AVC and restore the
-    # device's ordinary audio buffer (the previous 480-frame tuning had an xrun).
+    # Little Nightmares: retain the working SDK3 NV12 video path and normal audio buffer.
+    # Runtime shows 2000 catch-up attempts despite zero device xruns. Use the existing
+    # renderer policy to permit startup effect initialization, then let the audio clock
+    # alone pace frames instead of repeatedly advancing voices from RequestUpdate.
     if str(man.get("title_id", "")).upper() == "01002FC00412C000":
-        overrides = {"PORT_MOVIE_SOFTWARE_AVC": "1", "PORT_AUDIO_LOW_LATENCY": "0"}
+        overrides = {"PORT_MOVIE_SOFTWARE_AVC": "1", "PORT_AUDIO_LOW_LATENCY": "0",
+                     "DM_AUDREN_CATCHUP_FRAMES": "200"}
         rows = [r for r in rows if r.split("=", 1)[0] not in overrides]
         rows.extend(f"{k}={v}" for k, v in overrides.items())
     audit = readiness(items, package)
