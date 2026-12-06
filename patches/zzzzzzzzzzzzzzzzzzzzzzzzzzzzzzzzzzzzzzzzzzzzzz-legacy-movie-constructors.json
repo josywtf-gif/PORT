@@ -1,0 +1,8 @@
+{
+  "nxnative/dm/host/hle_movie.c": [
+    {
+      "old": "          void **self, int type, int fmt, int mode) { h_movie_Decoder(self, type, fmt, mode, 0); }\nstatic void md_free(void **self) {",
+      "replacement": "          void **self, int type, int fmt, int mode) { h_movie_Decoder(self, type, fmt, mode, 0); }\n// SDK 3 exports the two-argument C1/C2 constructors. Both must initialize the\n// same host representation as the intercepted Decoder methods. The legacy\n// ABI has no native-texture mode or priority argument: use the buffer path,\n// never read the unspecified argument registers as mode/priority.\nHLE_FORCE(\"_ZN5movie7DecoderC1ENS_11DecoderTypeENS_19DecoderOutputFormatE\",\n          \"movie decoder (legacy two-argument complete constructor): host buffer decoder\",\n          void, h_movie_Decoder3C1, void **self, int type, int fmt) {\n    h_movie_Decoder(self, type, fmt, 0, 0);\n}\nHLE_FORCE(\"_ZN5movie7DecoderC2ENS_11DecoderTypeENS_19DecoderOutputFormatE\",\n          \"movie decoder (legacy two-argument base constructor): host buffer decoder\",\n          void, h_movie_Decoder3C2, void **self, int type, int fmt) {\n    h_movie_Decoder(self, type, fmt, 0, 0);\n}\nstatic void md_free(void **self) {"
+    }
+  ]
+}
