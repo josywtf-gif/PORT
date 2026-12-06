@@ -62,5 +62,15 @@
       "old": "        VkSurfaceCapabilitiesKHR c; vkGetPhysicalDeviceSurfaceCapabilitiesKHR(V.pd, g_surf, &c);\n        if ((c.currentTransform & (VK_SURFACE_TRANSFORM_ROTATE_90_BIT_KHR | VK_SURFACE_TRANSFORM_ROTATE_270_BIT_KHR)) != (VkSurfaceTransformFlagsKHR)g_pre) swap_destroy();",
       "replacement": "        VkSurfaceCapabilitiesKHR c = {0};\n        if (vkGetPhysicalDeviceSurfaceCapabilitiesKHR(V.pd, g_surf, &c) == VK_SUCCESS && (c.currentTransform & (VK_SURFACE_TRANSFORM_ROTATE_90_BIT_KHR | VK_SURFACE_TRANSFORM_ROTATE_270_BIT_KHR)) != (VkSurfaceTransformFlagsKHR)g_pre) { if (getenv(\"PORT_STANDALONE\")) VKLOG(\"PORT swapchain recreate: transform %#x -> %#x\",(unsigned)g_pre,(unsigned)c.currentTransform); swap_destroy(); }"
     }
+  ],
+  "tests/test_vk_present_timing.py": [
+    {
+      "old": "#include <assert.h>\n#include <stdint.h>\ntypedef struct { int width, height; } ANativeWindow;\nstatic ANativeWindow *g_win, *current;",
+      "replacement": "#include <assert.h>\n#include <stdint.h>\n#include <string.h>\n#include <stddef.h>\nstatic unsigned resize_logs;\nstatic const char *resize_getenv(const char *name) {\n    return strcmp(name, \"PORT_STANDALONE\") == 0 ? \"1\" : NULL;\n}\n#define getenv resize_getenv\n#define VKLOG(...) (++resize_logs)\ntypedef struct { int width, height; } ANativeWindow;\nstatic ANativeWindow *g_win, *current;"
+    },
+    {
+      "old": "    assert(swap_make() == 1 && destroys == 2);\n    return 0;",
+      "replacement": "    assert(swap_make() == 1 && destroys == 2);\n    assert(resize_logs == 2);  // exactly one diagnostic per actual size change\n    return 0;"
+    }
   ]
 }
