@@ -58,6 +58,8 @@ with tempfile.TemporaryDirectory() as t:
         assert audit["checks"]["rendering"]=="not_tested"
         assert audit["warning_count"]==1
         assert "port-graphics-mode" not in z.namelist()
+        assert b"PORT_MOVIE_SOFTWARE_AVC=" not in z.read("env.txt")
+        assert b"PORT_AUDIO_LOW_LATENCY=" not in z.read("env.txt")
         assert z.read("Lossless.dll")==dll
         assert z.read("RomFS/file.bin")==b"asset"*1000
         assert z.read("port-mod/file.bin")==b"mod"
@@ -79,6 +81,8 @@ with tempfile.TemporaryDirectory() as t:
     assert p.verify_payload(compat_cache,compat_size,"test.port.game")
     with zipfile.ZipFile(compat_cache) as z:
         assert z.read("port-graphics-mode")==b"2"
+        assert b"PORT_MOVIE_SOFTWARE_AVC=1\n" in z.read("env.txt")
+        assert b"PORT_AUDIO_LOW_LATENCY=0\n" in z.read("env.txt")
         audit=json.loads(z.read("port-readiness.json"))
         assert audit["shader_conflicts"][0]["nonempty_lines"]==0
         assert audit["warning_count"]==0
