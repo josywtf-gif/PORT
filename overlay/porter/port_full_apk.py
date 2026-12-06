@@ -252,6 +252,9 @@ def verify_payload(path, total, package):
             report = json.loads(z.read("shaders.dmsv.report.json"))
             if report.get("failed") or not report.get("expected"):
                 raise ValueError("Incomplete shader inventory")
+        damaged = z.testzip()  # streaming CRC verification of the actual closed payload
+        if damaged is not None:
+            raise ValueError("Corrupt payload entry: " + damaged)
     return True
 
 def verify_apk_index(path, expected, base=False):
@@ -270,6 +273,9 @@ def verify_apk_index(path, expected, base=False):
         for i in infos:
             if i.header_offset<0 or i.header_offset>=z.start_dir:
                 raise ValueError("APK local header outside file")
+        damaged = z.testzip()
+        if damaged is not None:
+            raise ValueError("Corrupt APK entry: " + damaged)
     return True
 
 def digest_file(path):
@@ -409,7 +415,10 @@ def repack_splits(base, cache, out, key, total, driver, apksign, package, code, 
                     for p in (raw, stub, signed): p.unlink()
                     emit(f"PORT_PROGRESS {75 + (i+1)*23//count} Подписано частей: {i+1}/{count}")
             with zipfile.ZipFile(part) as check:
-                if len(check.infolist()) != count + 1: raise ValueError("Incomplete APKS")
+                expected = ["base.apk"] + [f"port_cache_{i:04d}.apk" for i in range(count)]
+                if check.namelist() != expected: raise ValueError("Incomplete or unexpected APKS split inventory")
+                damaged = check.testzip()
+                if damaged is not None: raise ValueError("Corrupt APKS member: " + damaged)
         os.replace(part, out)
     finally:
         part.unlink(missing_ok=True)
