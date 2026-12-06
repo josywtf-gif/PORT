@@ -1,0 +1,26 @@
+{
+  "android/app/src/main/java/com/nx/android/feature/settings/SettingsScreen.kt": [
+    {
+      "old": "    FirmwareHint()\n}",
+      "replacement": "    FirmwareHint()\n    val ctx = LocalContext.current\n    val scope = rememberCoroutineScope()\n    val shared = com.nx.android.game.SharedLossless.storeFile(ctx.getExternalFilesDir(null) ?: ctx.filesDir)\n    var ready by remember { mutableStateOf(com.nx.android.game.SharedLossless.looksValid(shared)) }\n    var importing by remember { mutableStateOf(false) }\n    ActionRow(\n        title = \"Генерация кадров • Lossless.dll\",\n        label = if (ready) \"Заменить\" else \"Импорт\",\n        enabled = !importing && !build.running,\n    ) {\n        onRequest(PickerRequest(PickerMode.FILE, setOf(\"dll\"), null, \"Выбрать Lossless.dll\",\n            onPicked = { source ->\n                importing = true\n                scope.launch {\n                    val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {\n                        com.nx.android.game.SharedLossless.store(shared, source)\n                    }\n                    importing = false\n                    ready = com.nx.android.game.SharedLossless.looksValid(shared)\n                    actions.onToast(if (ok) \"DLL сохранена для новых APK; совместимость проверяется Vulkan при запуске.\"\n                        else \"Не удалось импортировать Lossless.dll\")\n                }\n            }))\n    }\n    Hint(if (ready) \"Файл импортирован. Используется при экспорте всех игр. Генерация доступна на совместимых Vulkan-драйверах.\"\n         else \"Импортируйте свою Lossless.dll один раз. PORT включит её в локально собранные APK/APKS.\")\n}"
+    }
+  ],
+  "android/app/src/main/java/com/nx/android/data/GameApkExportServiceImpl.kt": [
+    {
+      "old": "        val built = exporter.build(game.pack, apk, keyFile(), driver, nextOffset(game.titleId), packageName,",
+      "replacement": "        // Share the user's DLL with each locally exported pack. Never load its Windows code.\n        val sharedFg = com.nx.android.game.SharedLossless.storeFile(context.getExternalFilesDir(null) ?: context.filesDir)\n        if (com.nx.android.game.SharedLossless.looksValid(sharedFg)) {\n            val gameFg = File(game.pack, com.nx.android.game.SharedLossless.FILE_NAME)\n            if (!com.nx.android.game.SharedLossless.store(gameFg, sharedFg))\n                return fail(\"Не удалось добавить Lossless.dll в пакет игры\")\n        }\n        val built = exporter.build(game.pack, apk, keyFile(), driver, nextOffset(game.titleId), packageName,"
+    }
+  ],
+  "nxnative/dm/android/front_android.c": [
+    {
+      "old": "static void menu_set_fg_choice(int choice) {\n    if (choice < 0) return;",
+      "replacement": "static void menu_set_fg_choice(int choice) {\n    if (choice < 0 || !dm_framegen_enabled()) return;"
+    }
+  ],
+  "nxnative/dm/android/gfx_vk_present.c": [
+    {
+      "old": "            const char *seg[2] = {ovm_seg(it, 0), ovm_seg(it, 1)};",
+      "replacement": "            if (it == OVM_FG_TARGET && !(st >> OVM_FRAMEGEN_BIT & 1)) {\n                const char *off = \"Enable frame generation\";\n                int ts = is;\n                while (ts > 1 && cv_text_w(off, ts) > rw - cv_text_w(lbl, is) - 2*gap) ts--;\n                cv_text(target, x1 - cv_text_w(off, ts), cy, off, ts, C_DIM);\n                continue;\n            }\n            const char *seg[2] = {ovm_seg(it, 0), ovm_seg(it, 1)};"
+    }
+  ]
+}
