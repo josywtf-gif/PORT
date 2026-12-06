@@ -208,11 +208,11 @@ public class GameActivity extends NativeActivity {
     }
     private void openGraphicsModes() {
         String[] labels={"Обычный режим","Синхронная компиляция pipeline","Без переиспользования графического состояния","Оба режима совместимости"};
-        new AlertDialog.Builder(this).setTitle("Диагностика чёрного экрана")
+        new AlertDialog.Builder(this).setTitle("Диагностика изображения")
             .setSingleChoiceItems(labels,graphicsMode(),(d,which)->{
                 d.dismiss();
                 new AlertDialog.Builder(this).setTitle(labels[which])
-                    .setMessage("Игра перезапустится без смены драйвера. Режимы совместимости могут снизить FPS; они нужны для поиска причины отсутствующей сцены. Сохраните игровой прогресс.")
+                    .setMessage("Игра перезапустится без смены драйвера. Режимы совместимости могут снизить FPS; они нужны для проверки артефактов, теней, текстур и отсутствующих объектов. Сохраните игровой прогресс.")
                     .setNegativeButton("Отмена",null).setPositiveButton("Применить",(dd,w)->{
                         try {
                             File target=new File(payload(),"port-graphics-mode"), tmp=new File(payload(),"port-graphics-mode.part");

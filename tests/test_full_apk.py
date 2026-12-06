@@ -68,6 +68,20 @@ with tempfile.TemporaryDirectory() as t:
         assert "saves/private" not in z.namelist()
         assert not any(name in z.namelist() for name in ("vk_compute_skip.txt","vk_compute_pipes.bin","vk_pipeline_cache.bin","vk_pipelines.bin"))
         assert sum(i.file_size for i in z.infolist())==size
+    # Little Nightmares starts in the existing compatibility mode; other titles remain unchanged.
+    assert p.graphics_compatibility_default({"title_id":"01002fc00412c000"}) == 2
+    assert p.graphics_compatibility_default({"title_id":"0100000000010000"}) == 0
+    assert p.graphics_compatibility_default({}) == 0
+    (data/"nx2a-data.json").write_text(json.dumps({"title_id":"01002FC00412C000","package":"test.game","name":"Synthetic"}))
+    (profile/"shader_map.tsv.conflicts.tsv").write_text("# empty\ndm_ctl_sha16\tchosen_pc\tclass\tcandidates\trecords\n")
+    compat_cache=d/"compat.zip"
+    compat_size=p.cache_zip(data,romfs,mod,compat_cache,"test.port.game")
+    assert p.verify_payload(compat_cache,compat_size,"test.port.game")
+    with zipfile.ZipFile(compat_cache) as z:
+        assert z.read("port-graphics-mode")==b"2"
+        audit=json.loads(z.read("port-readiness.json"))
+        assert audit["shader_conflicts"][0]["nonempty_lines"]==0
+        assert audit["warning_count"]==0
     key=d/"key.json"; so=d/"libdmhost.so"; so.write_bytes(b"synthetic")
     base=d/"base.apk"; out=d/"complete.apk"
     subprocess.run([sys.executable,str(root/"nxnative/dm/android/apk/mkapk.py"),str(so),str(base),str(key),"--package","test.port.game","--label","Synthetic","--lib","dmhost","--dex",str(root/"porter/port_bootstrap.dex"),"--activity","org.port.game.GameActivity","--launcher-activity","org.port.game.Bootstrap"],check=True)

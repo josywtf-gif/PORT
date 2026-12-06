@@ -125,7 +125,9 @@ def readiness(items, package):
                 warnings.append("Oversized shader conflict table: " + name)
                 continue
             with path.open("r", encoding="utf-8", errors="replace") as f:
-                rows = sum(bool(line.strip()) and not line.startswith("#") for line in f)
+                header = "dm_ctl_sha16\tchosen_pc\tclass\tcandidates\trecords"
+                rows = sum(bool(line.strip()) and not line.lstrip().startswith("#")
+                           and line.strip() != header for line in f)
             conflicts.append({"path": name, "nonempty_lines": rows})
             if rows:
                 warnings.append("Shader map conflict table requires review: " + name)
@@ -139,6 +141,10 @@ def readiness(items, package):
                        "android_package": "pending", "rendering": "not_tested",
                        "audio": "not_tested", "input": "not_tested", "saves": "not_tested",
                        "performance": "not_tested"}}
+
+def graphics_compatibility_default(manifest):
+    """Title-specific A/B baseline; not a claim that rendering is fixed."""
+    return 2 if str(manifest.get("title_id", "")).upper() == "01002FC00412C000" else 0
 
 def cache_zip(data, romfs, mod, out, package, driver=None, progress=lambda n: None, split=False, shader_override=None):
     data = Path(data)
@@ -190,6 +196,11 @@ def cache_zip(data, romfs, mod, out, package, driver=None, progress=lambda n: No
     inline = {"env.txt": ("\n".join(rows) + "\n").encode(),
               "nx2a-data.json": json.dumps(man, ensure_ascii=False).encode(),
               "port-readiness.json": json.dumps(audit, ensure_ascii=False, sort_keys=True).encode()}
+    # Use the existing native compatibility mode, never inherit a source device's override.
+    # It disables descriptor/pass reuse while retaining synchronous graphics compilation.
+    compat = graphics_compatibility_default(man)
+    if compat:
+        inline["port-graphics-mode"] = str(compat).encode("ascii")
     total = sum(p.stat().st_size for _, p in items) + sum(map(len, inline.values()))
     if total > (16 * 1024**3 if split else LIMIT):
         raise ValueError("Game data exceeds the selected package format limit")
