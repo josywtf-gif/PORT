@@ -175,6 +175,7 @@ public class GameActivity extends NativeActivity {
                     writeReportFile(zip,root,"port-movie-frame-0.ppm",3L*1024*1024,m);
                     writeReportFile(zip,root,"port-movie-frame-1.ppm",3L*1024*1024,m);
                     writeReportFile(zip,root,"port-movie-aac-s16le.pcm",192000L,m);
+                    writeReportFile(zip,root,"port-movie-mix-s16le.pcm",192000L,m);
                     // Recipes are portable pipeline state, not the driver-specific binary cache.
                     writeReportFile(zip,root,"vk_pipelines.bin",16L*1024*1024,m);
                     writeReportFile(zip,root,"vk_compute_pipes.bin",4L*1024*1024,m);
