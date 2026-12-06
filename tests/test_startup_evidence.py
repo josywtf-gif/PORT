@@ -88,6 +88,15 @@ int main(void) {
     h_movie_Decoder3C2(obj, 3, 4);
     assert(calls == 2 && got_self == obj && got_type == 3 && got_fmt == 4);
     assert(got_mode == 0 && got_prio == 0);
+    h_movie_Decoder3C1(obj, 1, 3);
+    assert(calls == 3 && got_type == 1 && got_fmt == 4);
+    assert(got_mode == 0 && got_prio == 0);
+    h_movie_Decoder3C2(obj, 1, 3);
+    assert(calls == 4 && got_type == 1 && got_fmt == 4);
+    assert(got_mode == 0 && got_prio == 0);
+    h_movie_Decoder3C1(obj, 4, 1);
+    assert(calls == 5 && got_type == 4 && got_fmt == 1);
+    assert(got_mode == 0 && got_prio == 0);
     return 0;
 }
 """
@@ -114,6 +123,7 @@ int main(void) {
 int main(void) {
     assert(port_movie_frame_bytes(3, 1920, 1080) == 8294400);
     assert(port_movie_frame_bytes(4, 1920, 1080) == 3110400);
+    assert(port_movie_frame_bytes(4, 1280, 720) == 1382400);
     assert(port_movie_frame_bytes(3, 0, 1) == 0);
     assert(port_movie_frame_bytes(3, -1, 1) == 0);
     assert(port_movie_frame_bytes(3, 2147483647, 2) == 0);
