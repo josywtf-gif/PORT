@@ -1,0 +1,70 @@
+{
+  "nxnative/dm/host/hle_audren.c": [
+    {
+      "old": "static int cmd_ok(const uint8_t *q, const uint8_t *end) { int n = cmd_size(q); return g_hdr21 ? n >= 0x10 && q + n <= end : *(const uint32_t *)q == 0xcafebabeu && n > 0; }",
+      "replacement": "static int cmd_ok(const uint8_t *q, const uint8_t *end) {\n    size_t header = g_hdr21 ? 0x10 : g_hdr6 ? 0x11 : 8;\n    if (q > end || (size_t)(end - q) < header) return 0;\n    int n = cmd_size(q);\n    return n >= (int)header && (size_t)n <= (size_t)(end - q) &&\n           (g_hdr21 || *(const uint32_t *)q == 0xcafebabeu);\n}\n// Both known legacy and newer sinks must have room for all their fields.\nstatic int port_sink_shape(const uint8_t *q, int sz, int legacy) {\n    int expected = legacy ? 0x130 : g_hdr21 ? 0x140 : 0x148;\n    int off = legacy ? 0x120 : g_hdr21 ? 0x128 : 0x130;\n    uint32_t nin;\n    if (sz != expected) return 0;\n    memcpy(&nin, q + off, sizeof nin);\n    return nin >= 1 && nin <= 6;\n}"
+    },
+    {
+      "old": "    uint32_t ncmd = *(const uint32_t *)(cl + 4), samples = *(const uint32_t *)(cl + 0x14), rate = *(const uint32_t *)(cl + 0x18);",
+      "replacement": "    if (!cl || len < 0x20) return 0;\n    uint32_t ncmd = *(const uint32_t *)(cl + 4), samples = *(const uint32_t *)(cl + 0x14), rate = *(const uint32_t *)(cl + 0x18);\n    if (ncmd > (len - 0x20) / 8) return 0;"
+    },
+    {
+      "old": "        layout_done = 1;\n        if (!cmd_walks(cl, ncmd, cend))",
+      "replacement": "        if (!cmd_walks(cl, ncmd, cend))"
+    },
+    {
+      "old": "        if (!g_hdr6 && !cmd_walks(cl, ncmd, cend)) { g_hdr21 = 1; if (cmd_walks(cl, ncmd, cend)) LOG(\"audren: command headers in the SDK 21 layout (no magic: +0 enabled, +1 command ID, +2 size), DeviceSink 0x140 bytes\"); else g_hdr21 = 0; }",
+      "replacement": "        if (!g_hdr6 && !cmd_walks(cl, ncmd, cend)) { g_hdr21 = 1; if (cmd_walks(cl, ncmd, cend)) LOG(\"audren: command headers in the SDK 21 layout (no magic: +0 enabled, +1 command ID, +2 size), DeviceSink 0x140 bytes\"); else g_hdr21 = 0; }\n        if (!cmd_walks(cl, ncmd, cend)) return 0;\n        layout_done = 1;"
+    },
+    {
+      "old": "    if (!hist_logged && ncmd > 4) {   // first full command list: command ID histogram and the sink ID check",
+      "replacement": "    if (!cmd_walks(cl, ncmd, cend)) return 0;\n    if (!hist_logged && ncmd > 4) {   // first full command list: command ID histogram and the sink ID check"
+    },
+    {
+      "old": "int hist[64] = {0}, cand = -1, ncand = 0, cand4 = -1, ncand4 = 0, sink_sz = 0x148 + sink_body(); const uint8_t *q = cl + 0x20; char line[512]; size_t o = 0;",
+      "replacement": "int hist[64] = {0}, cand = -1, ncand = 0, cand4 = -1, ncand4 = 0, sink_sz = 0x148 + sink_body(), have_sink = 0; const uint8_t *q = cl + 0x20; char line[512] = {0}; size_t o = 0;"
+    },
+    {
+      "old": "            if (sz == sink_sz && *(const uint32_t *)(q + 0x130 + sink_body()) - 1 < 6) { cand = cmd_id(q); ncand++; }\n            if (g_hdr6 && sz == 0x130 && *(const uint32_t *)(q + 0x120) - 1 < 6) { cand4 = cmd_id(q); ncand4++; }",
+      "replacement": "            if (port_sink_shape(q, sz, 0)) { cand = cmd_id(q); ncand++; if (cand == g_sink_id) have_sink = 1; }\n            if (g_hdr6 && port_sink_shape(q, sz, 1)) { cand4 = cmd_id(q); ncand4++; }"
+    },
+    {
+      "old": "        if (!hist[g_sink_id & 63] && ncand == 1)",
+      "replacement": "        if (!have_sink && ncand == 1)"
+    },
+    {
+      "old": "        else if (!hist[g_sink_id & 63] && !ncand && ncand4 == 1)",
+      "replacement": "        else if (!have_sink && !ncand && ncand4 == 1)"
+    },
+    {
+      "old": "        else if (!hist[g_sink_id & 63]) LOG(",
+      "replacement": "        else if (!have_sink) LOG("
+    },
+    {
+      "old": "        int size = cmd_size(c);\n        if (!cmd_ok(c, cend)) { if (!logged++) LOG(\"[RED] audren: command %u in the command list is malformed (first word %#x size %d)\", i, *(const uint32_t *)c, size); return 0; }\n        if (cmd_id(c) == g_sink_id && cmd_on(c)) {",
+      "replacement": "        if (!cmd_ok(c, cend)) return 0;\n        int size = cmd_size(c);\n        if (cmd_id(c) == g_sink_id && cmd_on(c) && port_sink_shape(c, size, g_sink4)) {"
+    },
+    {
+      "old": "            if (!nin || samples > (rate == 48000 ? FRAME_MAX : FRAME_MAX * 2 / 3 - 1)) return 0;",
+      "replacement": "            if (!mix || !nin || !samples || samples > (rate == 48000 ? FRAME_MAX : FRAME_MAX * 2 / 3 - 1)) return 0;\n            for (uint32_t j = 0; j < nin; j++) if (in[j] < 0) return 0;"
+    }
+  ],
+  "nxnative/dm/host/crash.c": [
+    {
+      "old": "    for (int i = 0; i < g_nnote_hook; i++) g_note_hook[i]();   // (before the long dumps below: the most useful lines come first)",
+      "replacement": "    // Read only via the existing checked VM API. No direct dereference of a faulting PC.\n    { uint64_t pc = DM_UC_SS(uc)->__pc;\n      if (pc >= 16 && !(pc & 3) && module_of((void *)pc)) {\n          for (int k = -4; k <= 4; k++) {\n              uint32_t word = 0; vm_size_t got = 0;\n              uint64_t at = pc + (int64_t)k * 4;\n              if (vm_read_overwrite(mach_task_self(), (vm_address_t)at, sizeof word,\n                                    (vm_address_t)&word, &got) == KERN_SUCCESS && got == sizeof word) {\n                  fprintf(stderr, \"[dm] PORT_CRASH_INSN pc%+d=%08x%s\\n\", k * 4, word, k == 0 ? \" fault\" : \"\");\n              }\n          }\n      }\n    }\n    for (int i = 0; i < g_nnote_hook; i++) g_note_hook[i]();   // (before the long dumps below: the most useful lines come first)"
+    }
+  ],
+  "nxnative/dm/host/loader.c": [
+    {
+      "old": "    LOG(\"force: %u entries hit, %u not referenced by this game\", g_nforce - unused, unused);",
+      "replacement": "    LOG(\"force: %u entries hit, %u not referenced by this game\", g_nforce - unused, unused);\n    // Only the isolated compiler probe: enumerate the actual movie/driver constructor bindings,\n    // including unknown constructor signatures, without changing guest symbol resolution.\n    if (getenv(\"PORT_SHADER_CAPTURE_DIR\")) {\n        unsigned reported = 0;\n        for (int m = 0; m < g_nmod && reported < 128; m++) {\n            module_t *mod = &g_mod[m];\n            for (unsigned j = 1; j < mod->nsym && reported < 128; j++) {\n                const Elf64_Sym *sym = &mod->symtab[j];\n                const char *name = mod->strtab + sym->st_name;\n                if (strncmp(name, \"_ZN5movie7DecoderC\", 17) && strncmp(name, \"NvOsDrv\", 7)) continue;\n                unsigned hits = 0;\n                for (unsigned k = 0; k < g_nforce; k++)\n                    if (!strcmp(name, g_force[k].name)) { hits = g_force_hits[k]; break; }\n                LOG(\"PORT_MOVIE_ABI module=%s defined=%d hook_hits=%u symbol=%s\",\n                    mod->name, sym->st_shndx != 0, hits, name);\n                reported++;\n            }\n        }\n    }"
+    }
+  ],
+  "nxnative/dm/gfx/nvn/hle_nvn.c": [
+    {
+      "old": "    if (v) return (NVNboolean)ok;\n    for (int i = 0; i < n; i++) {\n        const pool_t *ph = (const pool_t *)r[i].phys;\n        if (!ph) continue;   // Unmapping (null physical pool): the host keeps the storage as is\n        if (!ph->mem) { LOG(\"[RED] MapVirtual: physical pool %p has no storage\", (const void *)ph); return 0; }\n        // Use integer arithmetic for an alias origin that can precede the physical allocation.\n        uintptr_t origin = (uintptr_t)ph->mem + (uint64_t)r[i].poff;\n        if (origin < (uint64_t)r[i].voff) return 0;\n        uint8_t *base = (uint8_t *)(origin - (uint64_t)r[i].voff);\n        if (r[i].voff < 0 || (uint64_t)r[i].voff + r[i].size > o->size || (uint64_t)r[i].poff + r[i].size > ph->size) { LOG(\"[RED] MapVirtual: request out of range (virtual %#llx+%#llx / pool %#llx, physical %#llx / pool %#llx)\", (unsigned long long)r[i].voff, (unsigned long long)r[i].size, (unsigned long long)o->size, (unsigned long long)r[i].poff, (unsigned long long)ph->size); return 0; }\n        if (o->mem && o->mem != base) { LOG(\"[RED] MapVirtual: non-contiguous mapping (true sparse) not implemented: virtual pool %p already maps to %p, this request wants %p\", (void *)o, (void *)o->mem, (void *)base); return 0; }\n        if (!o->mem) LOG(\"[nvn] MapVirtual: the storage of virtual pool %p (%#llx bytes) points at physical pool %p + %#llx\", (void *)o, (unsigned long long)o->size, (const void *)ph, (unsigned long long)(r[i].poff - r[i].voff));\n        o->mem = base;\n    }",
+      "replacement": "    if (v) return (NVNboolean)ok;\n    // Validate the entire alias batch before publishing its origin. A rejected\n    // second range must not leave the first range installed.\n    uint8_t *candidate = o->mem;\n    for (int i = 0; i < n; i++) {\n        const pool_t *ph = (const pool_t *)r[i].phys;\n        if (!ph) continue;   // keep existing alias semantics for unmapping\n        uintptr_t origin = (uintptr_t)ph->mem + (uint64_t)r[i].poff;\n        if (origin < (uint64_t)r[i].voff) return 0;\n        uint8_t *base = (uint8_t *)(origin - (uint64_t)r[i].voff);\n        if (candidate && candidate != base) {\n            LOG(\"[RED] MapVirtual: non-contiguous mapping (true sparse) not implemented: virtual pool %p already maps to %p, this request wants %p\", (void *)o, (void *)candidate, (void *)base);\n            return 0;\n        }\n        candidate = base;\n    }\n    o->mem = candidate;"
+    }
+  ]
+}

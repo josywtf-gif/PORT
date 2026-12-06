@@ -18,6 +18,24 @@ def package_inventory(pkg, table):
     finally:
         sys.path.pop(0)
 
+def startup_evidence(log):
+    """Classify a probe without treating a frame count as proof of compatibility."""
+    frames, fatal, mapping, capture_failed = 0, "", "", False
+    with Path(log).open("r", errors="replace") as stream:
+        for line in stream:
+            match = re.search(r"PORT_PREFLIGHT_PRESENT (\d+)", line)
+            if not match:
+                match = re.search(r"\[nvn\] (?:timing|on-screen) up to frame (\d+):", line)
+            if match: frames = max(frames, int(match[1]))
+            if re.search(r"\bCRASH sig=\d+\b", line) or "PORT_AUDREN_ABI_UNVERIFIED" in line:
+                fatal = line.strip()[:500]
+            if "PORT_MAP_RANGE_INVALID" in line or "MapVirtual: non-contiguous mapping" in line:
+                mapping = line.strip()[:500]
+            if "PORT_PREFLIGHT_CAPTURE_LIMIT" in line or "PORT_PREFLIGHT_CAPTURE_WRITE_ERROR" in line:
+                capture_failed = True
+    return frames, fatal, mapping, capture_failed
+
+
 def capture(host, patched, romfs, aoc, table, dest, work, log, base_env, known=None, timeout=60, require_present=False, overlay=None, sysdata=None):
     work, dest = Path(work), Path(dest)
     shutil.rmtree(work, ignore_errors=True)
@@ -51,22 +69,12 @@ def capture(host, patched, romfs, aoc, table, dest, work, log, base_env, known=N
                 except subprocess.TimeoutExpired: p.kill(); p.wait()
             finally:
                 if p.poll() is None: p.kill(); p.wait()
-        frames = 0
-        capture_failed = False
-        fatal = ""
-        with Path(log).open("r", errors="replace") as stream:
-            for line in stream:
-                match = re.search(r"PORT_PREFLIGHT_PRESENT (\d+)", line)
-                if match: frames = max(frames, int(match[1]))
-                # Older/null hosts report the NVN frame counter rather than the backend marker.
-                match = re.search(r"\[nvn\] (?:timing|on-screen) up to frame (\d+):", line)
-                if match: frames = max(frames, int(match[1]))
-                if re.search(r"\bCRASH sig=\d+\b", line) or "PORT_AUDREN_ABI_UNVERIFIED" in line:
-                    fatal = line.strip()[:500]
-                if "PORT_PREFLIGHT_CAPTURE_LIMIT" in line or "PORT_PREFLIGHT_CAPTURE_WRITE_ERROR" in line: capture_failed = True
+        frames, fatal, mapping, capture_failed = startup_evidence(log)
         if capture_failed: raise ValueError("Shader discovery reached a capture limit or write failure")
         if fatal:
             detail = fatal + ("; " + detail if detail else "")
+        if mapping:
+            detail = (detail + "; " if detail else "") + mapping
         count = 0
         total = 0
         files = sorted(incoming.glob("*.bin"))
