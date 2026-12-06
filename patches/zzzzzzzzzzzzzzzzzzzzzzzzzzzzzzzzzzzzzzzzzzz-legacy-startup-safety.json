@@ -1,8 +1,12 @@
 {
   "nxnative/dm/host/hle_audren.c": [
     {
+      "old": "static int cmd_size(const uint8_t *q) { return g_hdr21 ? *(const int16_t *)(q + 2) : g_hdr6 ? *(const int16_t *)(q + 4) : *(const int16_t *)(q + 6); }\nstatic int cmd_id(const uint8_t *q) { return g_hdr21 ? q[1] : g_hdr6 ? *(const int16_t *)(q + 6) : q[5]; }",
+      "replacement": "static int cmd_size(const uint8_t *q) { int16_t v; memcpy(&v, q + (g_hdr21 ? 2 : g_hdr6 ? 4 : 6), sizeof v); return v; }\nstatic int cmd_id(const uint8_t *q) { int16_t v; if (g_hdr21) return q[1]; if (!g_hdr6) return q[5]; memcpy(&v, q + 6, sizeof v); return v; }"
+    },
+    {
       "old": "static int cmd_ok(const uint8_t *q, const uint8_t *end) { int n = cmd_size(q); return g_hdr21 ? n >= 0x10 && q + n <= end : *(const uint32_t *)q == 0xcafebabeu && n > 0; }",
-      "replacement": "static int cmd_ok(const uint8_t *q, const uint8_t *end) {\n    size_t header = g_hdr21 ? 0x10 : g_hdr6 ? 0x11 : 8;\n    if (q > end || (size_t)(end - q) < header) return 0;\n    int n = cmd_size(q);\n    return n >= (int)header && (size_t)n <= (size_t)(end - q) &&\n           (g_hdr21 || *(const uint32_t *)q == 0xcafebabeu);\n}\n// Both known legacy and newer sinks must have room for all their fields.\nstatic int port_sink_shape(const uint8_t *q, int sz, int legacy) {\n    int expected = legacy ? 0x130 : g_hdr21 ? 0x140 : 0x148;\n    int off = legacy ? 0x120 : g_hdr21 ? 0x128 : 0x130;\n    uint32_t nin;\n    if (sz != expected) return 0;\n    memcpy(&nin, q + off, sizeof nin);\n    return nin >= 1 && nin <= 6;\n}"
+      "replacement": "static int cmd_ok(const uint8_t *q, const uint8_t *end) {\n    size_t header = g_hdr21 ? 0x10 : g_hdr6 ? 0x11 : 8;\n    if (q > end || (size_t)(end - q) < header) return 0;\n    int n = cmd_size(q);\n    uint32_t magic = 0;\n    if (!g_hdr21) memcpy(&magic, q, sizeof magic);\n    return n >= (int)header && (size_t)n <= (size_t)(end - q) &&\n           (g_hdr21 || magic == 0xcafebabeu);\n}\n// Both known legacy and newer sinks must have room for all their fields.\nstatic int port_sink_shape(const uint8_t *q, int sz, int legacy) {\n    int expected = legacy ? 0x130 : g_hdr21 ? 0x140 : 0x148;\n    int off = legacy ? 0x120 : g_hdr21 ? 0x128 : 0x130;\n    uint32_t nin;\n    if (sz != expected) return 0;\n    memcpy(&nin, q + off, sizeof nin);\n    return nin >= 1 && nin <= 6;\n}"
     },
     {
       "old": "    uint32_t ncmd = *(const uint32_t *)(cl + 4), samples = *(const uint32_t *)(cl + 0x14), rate = *(const uint32_t *)(cl + 0x18);",
@@ -18,7 +22,7 @@
     },
     {
       "old": "    if (!hist_logged && ncmd > 4) {   // first full command list: command ID histogram and the sink ID check",
-      "replacement": "    if (!cmd_walks(cl, ncmd, cend)) return 0;\n    if (!hist_logged && ncmd > 4) {   // first full command list: command ID histogram and the sink ID check"
+      "replacement": "    if (!hist_logged && ncmd > 4) {\n        if (!cmd_walks(cl, ncmd, cend)) return 0;   // first full command list: command ID histogram and the sink ID check"
     },
     {
       "old": "int hist[64] = {0}, cand = -1, ncand = 0, cand4 = -1, ncand4 = 0, sink_sz = 0x148 + sink_body(); const uint8_t *q = cl + 0x20; char line[512]; size_t o = 0;",
@@ -58,7 +62,7 @@
   "nxnative/dm/host/loader.c": [
     {
       "old": "    LOG(\"force: %u entries hit, %u not referenced by this game\", g_nforce - unused, unused);",
-      "replacement": "    LOG(\"force: %u entries hit, %u not referenced by this game\", g_nforce - unused, unused);\n    // Only the isolated compiler probe: enumerate the actual movie/driver constructor bindings,\n    // including unknown constructor signatures, without changing guest symbol resolution.\n    if (getenv(\"PORT_SHADER_CAPTURE_DIR\")) {\n        unsigned reported = 0;\n        for (int m = 0; m < g_nmod && reported < 128; m++) {\n            module_t *mod = &g_mod[m];\n            for (unsigned j = 1; j < mod->nsym && reported < 128; j++) {\n                const Elf64_Sym *sym = &mod->symtab[j];\n                const char *name = mod->strtab + sym->st_name;\n                if (strncmp(name, \"_ZN5movie7DecoderC\", 17) && strncmp(name, \"NvOsDrv\", 7)) continue;\n                unsigned hits = 0;\n                for (unsigned k = 0; k < g_nforce; k++)\n                    if (!strcmp(name, g_force[k].name)) { hits = g_force_hits[k]; break; }\n                LOG(\"PORT_MOVIE_ABI module=%s defined=%d hook_hits=%u symbol=%s\",\n                    mod->name, sym->st_shndx != 0, hits, name);\n                reported++;\n            }\n        }\n    }"
+      "replacement": "    LOG(\"force: %u entries hit, %u not referenced by this game\", g_nforce - unused, unused);\n    // Only the isolated compiler probe: enumerate the actual movie/driver constructor bindings,\n    // including unknown constructor signatures, without changing guest symbol resolution.\n    if (getenv(\"PORT_SHADER_CAPTURE_DIR\")) {\n        unsigned reported = 0;\n        for (int m = 0; m < g_nmod && reported < 128; m++) {\n            module_t *mod = &g_mod[m];\n            for (unsigned j = 1; j < mod->nsym && reported < 128; j++) {\n                const Elf64_Sym *sym = &mod->symtab[j];\n                const char *name = mod->strtab + sym->st_name;\n                if (strncmp(name, \"_ZN5movie7DecoderC\", 18) && strncmp(name, \"NvOsDrv\", 7)) continue;\n                unsigned hits = 0;\n                for (unsigned k = 0; k < g_nforce; k++)\n                    if (!strcmp(name, g_force[k].name)) { hits = g_force_hits[k]; break; }\n                LOG(\"PORT_MOVIE_ABI module=%s defined=%d hook_hits=%u symbol=%s\",\n                    mod->name, sym->st_shndx != 0, hits, name);\n                reported++;\n            }\n        }\n    }"
     }
   ],
   "nxnative/dm/gfx/nvn/hle_nvn.c": [

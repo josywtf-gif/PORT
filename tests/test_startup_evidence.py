@@ -47,6 +47,15 @@ class Startup(unittest.TestCase):
                     pre.recover_capture(None,None,None,None,None,None,None,log,{})
                 self.assertEqual(mocked.call_count, 2)
 
+    def test_real_capture_rejects_mapping_even_after_present(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            host = root / "host"
+            host.write_text("#!/bin/sh\necho 'PORT_PREFLIGHT_PRESENT 120'\necho 'MapVirtual: non-contiguous mapping'\n")
+            with self.assertRaisesRegex(ValueError, "non-contiguous"):
+                pre.capture(host, root/"patched", root/"romfs", None, root/"table",
+                    root/"captures", root/"temp", root/"probe.log", {}, require_present=True)
+
     def test_plain_success_keeps_existing_profile(self):
         with patch.object(pre, "capture", return_value=(0,"ok")):
             self.assertEqual(pre.recover_capture(None,None,None,None,None,None,None,
