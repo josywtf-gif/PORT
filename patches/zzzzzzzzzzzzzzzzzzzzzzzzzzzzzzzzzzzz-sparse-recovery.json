@@ -1,0 +1,34 @@
+{
+  "nxnative/dm/gfx/nvn/hle_nvn.c": [
+    {
+      "old": "    if (o->size <= DM_GAME_APP_POOL && !DM_GAME_SMALL_VPOOL_SPARSE) return NULL;",
+      "replacement": "    const char *retry_sparse = getenv(\"DM_PORT_SPARSE_RETRY\");\n    if (o->size <= DM_GAME_APP_POOL && !DM_GAME_SMALL_VPOOL_SPARSE &&\n        !(retry_sparse && !strcmp(retry_sparse, \"1\"))) return NULL;"
+    },
+    {
+      "old": "    if (r->voff < 0 || (uint64_t)r->voff + r->size > v->size)",
+      "replacement": "    if (r->voff < 0 || (uint64_t)r->voff > v->size || r->size > v->size - (uint64_t)r->voff)"
+    },
+    {
+      "old": "if (ph && (!ph->mem || r->poff < 0 || (uint64_t)r->poff + r->size > ph->size))",
+      "replacement": "if (ph && (!ph->mem || r->poff < 0 || (uint64_t)r->poff > ph->size || r->size > ph->size - (uint64_t)r->poff))"
+    },
+    {
+      "old": "    pool_t *o = (pool_t *)p; const map_req *r = (const map_req *)rq;\n    replay_lock();",
+      "replacement": "    pool_t *o = (pool_t *)p; const map_req *r = (const map_req *)rq;\n    if (!o || n < 0 || (n && !r)) return 0;\n    // Validate the complete batch before changing mappings or doing pointer arithmetic.\n    for (int i = 0; i < n; i++) {\n        const pool_t *ph = (const pool_t *)r[i].phys;\n        if (!r[i].size || r[i].voff < 0 || (uint64_t)r[i].voff > o->size ||\n            r[i].size > o->size - (uint64_t)r[i].voff ||\n            (ph && (!ph->mem || r[i].poff < 0 || (uint64_t)r[i].poff > ph->size ||\n                    r[i].size > ph->size - (uint64_t)r[i].poff))) {\n            LOG(\"[RED] PORT_MAP_RANGE_INVALID MapVirtual request %d of %d\", i, n);\n            return 0;\n        }\n    }\n    replay_lock();"
+    },
+    {
+      "old": "        if (r[0].phys && r[0].voff == 0 && r[0].size == o->size)",
+      "replacement": "        if (n == 1 && r[0].phys && r[0].voff == 0 && r[0].size == o->size)"
+    },
+    {
+      "old": "        uint8_t *base = ph->mem + r[i].poff - r[i].voff;",
+      "replacement": "        // Use integer arithmetic for an alias origin that can precede the physical allocation.\n        uintptr_t origin = (uintptr_t)ph->mem + (uint64_t)r[i].poff;\n        if (origin < (uint64_t)r[i].voff) return 0;\n        uint8_t *base = (uint8_t *)(origin - (uint64_t)r[i].voff);"
+    }
+  ],
+  "nxnative/dm/settings.tsv": [
+    {
+      "old": "DM_ROMFS_ZSTD\tbool\t0\tporter\t?\thle_fs.c\t1 = the RomFS holds zstd-packed files (porter writes it for a packed RomFS)",
+      "replacement": "DM_ROMFS_ZSTD\tbool\t0\tporter\t?\thle_fs.c\t1 = the RomFS holds zstd-packed files (porter writes it for a packed RomFS)\nDM_PORT_SPARSE_RETRY\tbool\t0\tporter\tstart\thle_nvn.c\tUse existing small virtual pool page-table path after a verified non-contiguous mapping recovery probe; not full GPU sparse binding."
+    }
+  ]
+}
