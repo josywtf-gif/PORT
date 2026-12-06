@@ -58,7 +58,37 @@ internal fun PortCompileHome(
             onPicked = { vm.setTarget(it) }, allowDirectory = !folder))
     }
     val canStart = target != null && (target.isFile || target.isDirectory) && target.canRead() &&
-        envReady && actions.storageOk() && keys.isNotBlank() && !vm.port.running && !vm.portModBusy
+        envReady && actions.storageOk() && keys.isNotBlank() && !vm.port.running && !vm.portModBusy && !vm.library.exportState.running
+    val verify = vm.library.verifyCompilationTarget
+    val reading = vm.gameInfo.reading
+    DisposableEffect(target?.absolutePath) {
+        onDispose {
+            if (vm.library.verifyCompilationTarget?.first == target?.absolutePath) vm.library.verifyCompilationTarget = null
+            if (vm.library.autoPackageTarget?.first == target?.absolutePath) vm.library.autoPackageTarget = null
+        }
+    }
+    LaunchedEffect(verify, reading, info, canStart) {
+        val f = target ?: return@LaunchedEffect
+        if (verify?.first == f.absolutePath && !reading) {
+            vm.library.verifyCompilationTarget = null
+            when {
+                !canStart || vm.library.exportState.running -> {
+                    vm.library.autoPackageTarget = null
+                    actions.onToast("Проверка не запущена: проверьте доступ к файлу и инструменты компиляции.")
+                }
+                info == null || !info.titleId.equals(verify.second, ignoreCase = true) -> {
+                    vm.library.autoPackageTarget = null
+                    actions.onToast("Проверка не запущена: не подтверждён Title ID исходной игры.")
+                }
+                else -> {
+                    val cfg = vm.preparedConfig ?: vm.library.configOf(f)
+                    val effective = com.nx.android.domain.BuildOptions.withExperimental(cfg, info) ?: cfg
+                    vm.library.setConfig(f, effective)
+                    actions.onStartPort(f, effective)
+                }
+            }
+        }
+    }
     val card = RoundedCornerShape(16.dp)
     Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -86,6 +116,8 @@ internal fun PortCompileHome(
         }
         Button(onClick = {
             val f = target ?: return@Button
+            vm.library.verifyCompilationTarget = null
+            vm.library.autoPackageTarget = null
             actions.onStartPort(f, vm.preparedConfig ?: vm.library.configOf(f))
         }, enabled = canStart, modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp),
             shape = RoundedCornerShape(14.dp),

@@ -1,0 +1,140 @@
+{
+  "android/app/src/main/java/com/nx/android/feature/library/LibraryScreen.kt": [
+    {
+      "old": "    fun build(e: GameEntry) {",
+      "replacement": "    fun build(e: GameEntry, verify: Boolean = false) {"
+    },
+    {
+      "old": "            viewModel?.setBuildTarget(src) ?: run { lib.buildsTarget = src }\n            onGoBuilds()",
+      "replacement": "            lib.verifyCompilationTarget = if (verify) src.absolutePath to e.titleId else null\n            lib.autoPackageTarget = lib.verifyCompilationTarget\n            viewModel?.setBuildTarget(src) ?: run { lib.buildsTarget = src }\n            onGoBuilds()"
+    },
+    {
+      "old": "                        viewModel?.setBuildTarget(f) ?: run { lib.buildsTarget = f }; onGoBuilds()",
+      "replacement": "                        lib.verifyCompilationTarget = if (verify) f.absolutePath to e.titleId else null\n                        lib.autoPackageTarget = lib.verifyCompilationTarget\n                        viewModel?.setBuildTarget(f) ?: run { lib.buildsTarget = f }; onGoBuilds()"
+    },
+    {
+      "old": "        onBuild = { e -> build(e) },",
+      "replacement": "        onBuild = { e -> build(e) },\n        onVerify = { e -> build(e, verify = true) },\n        failedOf = { e -> !e.isImported && com.nx.android.domain.PortCacheRecovery.failed(e.sourcePath, port.history) },\n        packingOf = { e -> lib.exportState.running && lib.exportState.titleId.equals(e.titleId, ignoreCase = true) },\n        busy = { port.running || lib.exportState.running },"
+    },
+    {
+      "old": "    val onConfigure: (GameEntry) -> Unit,\n)",
+      "replacement": "    val onConfigure: (GameEntry) -> Unit,\n    val onVerify: (GameEntry) -> Unit = onBuild,\n    val failedOf: (GameEntry) -> Boolean = { false },\n    val packingOf: (GameEntry) -> Boolean = { false },\n    val busy: () -> Boolean = { false },\n)"
+    }
+  ],
+  "android/app/src/main/java/com/nx/android/appstate/LibraryState.kt": [
+    {
+      "old": "                   private val snapshot: LibrarySnapshot) {",
+      "replacement": "                   private val snapshot: LibrarySnapshot,\n                   val exportState: ExportState = ExportState()) {"
+    },
+    {
+      "old": "    var verifyCompilationTarget by mutableStateOf<Pair<String, String>?>(null)",
+      "replacement": "    var verifyCompilationTarget by mutableStateOf<Pair<String, String>?>(null)\n    var autoPackageTarget by mutableStateOf<Pair<String, String>?>(null)"
+    }
+  ],
+  "android/app/src/main/java/com/nx/android/appstate/ExportState.kt": [
+    {
+      "old": "    fun begin(game: String) {\n        this.game = game",
+      "replacement": "    var titleId by mutableStateOf(\"\")\n        private set\n\n    fun begin(game: String, titleId: String = \"\") {\n        this.titleId = titleId\n        this.game = game"
+    }
+  ],
+  "android/app/src/main/java/com/nx/android/appstate/LibraryOperationCoordinator.kt": [
+    {
+      "old": "    private val repository: GameLibraryRepository,\n)",
+      "replacement": "    private val repository: GameLibraryRepository,\n    private val exportState: ExportState = ExportState(),\n)"
+    },
+    {
+      "old": "        if (moving.isNotEmpty() || port.running) return@synchronized false",
+      "replacement": "        if (moving.isNotEmpty() || port.running || exportState.running) return@synchronized false"
+    },
+    {
+      "old": "    fun remove(entry: GameEntry): GameCleanup.Result = synchronized(moving) {",
+      "replacement": "    fun beginAutomaticExport(label: String, titleId: String): Boolean = synchronized(moving) {\n        if (moving.isNotEmpty() || port.running || exportState.running) return@synchronized false\n        exportState.begin(label, titleId)\n        true\n    }\n\n    fun remove(entry: GameEntry): GameCleanup.Result = synchronized(moving) {"
+    },
+    {
+      "old": "        if (entry.titleId in moving) return GameCleanup.Outcome.BUSY_MOVING",
+      "replacement": "        if (entry.titleId in moving || exportState.running) return GameCleanup.Outcome.BUSY_MOVING"
+    },
+    {
+      "old": "            moving = includeMoving && entry.titleId in moving,",
+      "replacement": "            moving = exportState.running || (includeMoving && entry.titleId in moving),"
+    }
+  ],
+  "android/app/src/main/java/com/nx/android/feature/builds/BuildsViewModel.kt": [
+    {
+      "old": "        if (library.verifyCompilationTarget?.first != file?.absolutePath) library.verifyCompilationTarget = null",
+      "replacement": "        if (library.verifyCompilationTarget?.first != file?.absolutePath) library.verifyCompilationTarget = null\n        if (library.autoPackageTarget?.first != file?.absolutePath) library.autoPackageTarget = null"
+    }
+  ],
+  "android/app/src/main/java/com/nx/android/MainActivity.kt": [
+    {
+      "old": "        onStartPort = { file, cfg ->",
+      "replacement": "        onStartPort = { file, cfg ->\n            val autoPackageTitle = library.autoPackageTarget?.takeIf { it.first == file.absolutePath }?.second.orEmpty()\n            library.autoPackageTarget = null"
+    },
+    {
+      "old": "            if (port.running) {\n                toast(locale.str(R.string.runtime_busy))",
+      "replacement": "            if (port.running || library.exportState.running) {\n                toast(locale.str(R.string.runtime_busy))"
+    },
+    {
+      "old": "                                  cfg.buildCore)",
+      "replacement": "                                  cfg.buildCore, autoPackageTitle)"
+    }
+  ],
+  "android/app/src/main/java/com/nx/android/PortService.kt": [
+    {
+      "old": "            buildCore: String = \"\",\n        )",
+      "replacement": "            buildCore: String = \"\",\n            autoPackageTitle: String = \"\",\n        )"
+    },
+    {
+      "old": "            if (buildCore.isNotBlank()) i.putExtra(BUILD_CORE, buildCore)",
+      "replacement": "            if (buildCore.isNotBlank()) i.putExtra(BUILD_CORE, buildCore)\n            if (autoPackageTitle.isNotBlank()) i.putExtra(\"portAutoPackageTitle\", autoPackageTitle)"
+    },
+    {
+      "old": "    @Inject lateinit var operations: LibraryOperationCoordinator",
+      "replacement": "    @Inject lateinit var operations: LibraryOperationCoordinator\n    @Inject lateinit var library: com.nx.android.appstate.LibraryState\n    @Inject lateinit var exportState: com.nx.android.appstate.ExportState\n    @Inject lateinit var exporter: com.nx.android.domain.GameApkExportService\n    @Inject lateinit var apkMeta: com.nx.android.domain.ApkMetaStore\n    private var autoPacking = false\n    private var autoPackMessage = \"\""
+    },
+    {
+      "old": "        if (intent?.action == ACTION_CANCEL) {\n            val cancelled = runner",
+      "replacement": "        if (intent?.action == ACTION_CANCEL) {\n            if (autoPacking) return START_NOT_STICKY\n            val cancelled = runner"
+    },
+    {
+      "old": "        if (port.running) return START_NOT_STICKY",
+      "replacement": "        if (port.running || autoPacking) return START_NOT_STICKY"
+    },
+    {
+      "old": "        val taskId = port.buildId\n        startForeground",
+      "replacement": "        val taskId = port.buildId\n        val autoTitle = intent.getStringExtra(\"portAutoPackageTitle\").orEmpty()\n        autoPackMessage = \"\"\n        startForeground"
+    },
+    {
+      "old": "                        port.finish()\n                        port.history.firstOrNull { it.id == taskId }?.let(completionCoordinator::complete)\n                        nm.notify(1, notification())",
+      "replacement": "                        runner = null\n                        port.finish()\n                        val record = port.history.firstOrNull { it.id == taskId }\n                        record?.let(completionCoordinator::complete)\n                        if (autoTitle.isNotEmpty() && record?.phase == PortPhase.DONE && record.game == game) {\n                            if (packageVerified(record, autoTitle, handler)) return@post\n                        }\n                        nm.notify(1, notification())"
+    },
+    {
+      "old": "    private fun stopShown() {",
+      "replacement": "    // Continue in the already-running foreground service, even with no Activity.\n    private fun packageVerified(record: PortState.Record, title: String, handler: Handler): Boolean {\n        val pack = record.out.takeIf { it.isNotBlank() }?.let { library.portFromPack(File(it)) }\n        val source = File(record.game)\n        val dir = if (source.isDirectory) source else source.parentFile\n        if (pack == null || !com.nx.android.domain.PortCacheRecovery.canPackage(record, title, pack.titleId) ||\n            dir == null || !dir.isDirectory || !dir.canWrite()) {\n            autoPackMessage = \"Кэш проверен, но автоматическая упаковка недоступна\"\n            Toast.makeText(this, autoPackMessage, Toast.LENGTH_LONG).show()\n            return false\n        }\n        if (!operations.beginAutomaticExport(pack.name, title)) {\n            autoPackMessage = \"Кэш проверен, упаковка занята. Соберите APK в настройках.\"\n            Toast.makeText(this, autoPackMessage, Toast.LENGTH_LONG).show()\n            return false\n        }\n        autoPacking = true\n        nm.notify(1, notification())\n        val ref = com.nx.android.domain.GameRef(title, pack.name, pack.pack, pack.romfsAt, dir.absolutePath, autoFormat = true)\n        kotlin.concurrent.thread(name = \"port-verified-export\") {\n            val result = try {\n                val meta = apkMeta.read(title) ?: com.nx.android.domain.ApkMeta(\"com.josywtf.port.game.t\" + title.lowercase(java.util.Locale.ROOT))\n                apkMeta.write(title, meta)\n                apkMeta.recordUsed(title, meta.versionName)\n                exporter.export(ref, meta, { p -> handler.post {\n                    exportState.onProgress(p)\n                    nm.notify(1, notification())\n                } }, { })\n            } catch (e: Exception) {\n                com.nx.android.domain.GameApkExport.Result(false, \"build_failed\", detail = e.message)\n            }\n            handler.post {\n                exportState.finish(result)\n                autoPacking = false\n                autoPackMessage = if (result.ok) \"APK готов: \" + result.apkPath else \"Ошибка упаковки: \" + (result.failure ?: \"build_failed\")\n                Toast.makeText(this, autoPackMessage, Toast.LENGTH_LONG).show()\n                nm.notify(1, notification())\n                stopShown()\n                stopSelf()\n            }\n        }\n        return true\n    }\n\n    private fun stopShown() {"
+    },
+    {
+      "old": "        val what = when {\n            port.running ->",
+      "replacement": "        val what = when {\n            autoPacking -> \"Сборка APK · \" + exportState.progress?.message.orEmpty()\n            autoPackMessage.isNotEmpty() -> autoPackMessage\n            port.running ->"
+    },
+    {
+      "old": "            .setProgress(100, (port.progress * 100).toInt(), port.running && port.progress <= 0f)\n            .setOngoing(port.running)",
+      "replacement": "            .setProgress(100, (if (autoPacking) ((exportState.progress?.fraction ?: 0f).coerceIn(0f, 1f) * 100).toInt() else (port.progress * 100).toInt()),\n                if (autoPacking) (exportState.progress?.fraction ?: -1f) < 0f else port.running && port.progress <= 0f)\n            .setOngoing(port.running || autoPacking)"
+    }
+  ],
+  "android/app/src/main/java/com/nx/android/domain/GameApkExportService.kt": [
+    {
+      "old": "    val splitApks: Boolean = false,",
+      "replacement": "    val splitApks: Boolean = false,\n    val autoFormat: Boolean = false,"
+    }
+  ],
+  "android/app/src/main/java/com/nx/android/data/GameApkExportServiceImpl.kt": [
+    {
+      "old": "        val apk = File(dir, \"$packageName.${if (game.splitApks) \"apks\" else \"apk\"}\")\n",
+      "replacement": ""
+    },
+    {
+      "old": "        val limit = if (game.splitApks) 16L * 1024 * 1024 * 1024 else 1800L * 1024 * 1024",
+      "replacement": "        val split = game.splitApks || (game.autoFormat && dataBytes > 1800L * 1024 * 1024)\n        val apk = File(dir, \"$packageName.${if (split) \"apks\" else \"apk\"}\")\n        val limit = if (split) 16L * 1024 * 1024 * 1024 else 1800L * 1024 * 1024"
+    }
+  ]
+}

@@ -79,6 +79,8 @@ internal fun PortLibraryGrid(
                 val status = statusOf(game)
                 val ready = status == GameStatus.DONE
                 val building = status == GameStatus.PORTING
+                val packing = actions.packingOf(game)
+                val failed = !building && !packing && actions.failedOf(game)
                 val shape = RoundedCornerShape(14.dp)
                 Column(Modifier.fillMaxWidth().clip(shape).background(NxPalette.Surface)
                     .border(1.dp, if (index == selected) NxPalette.Brand else MaterialTheme.colorScheme.outlineVariant, shape)
@@ -96,19 +98,21 @@ internal fun PortLibraryGrid(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
-                    Text(stringResource(if (ready) R.string.port_ready else if (building) R.string.port_building else R.string.port_not_built),
-                        color = if (ready) NxPalette.Ready else if (building) NxPalette.Building else NxPalette.Unbuilt,
+                    Text(stringResource(when { packing -> R.string.port_cache_packaging; building -> R.string.port_building; failed -> R.string.port_cache_failed; ready -> R.string.port_ready; else -> R.string.port_not_built }),
+                        color = if (failed) NxPalette.Danger else if (packing || building) NxPalette.Building else if (ready) NxPalette.Ready else NxPalette.Unbuilt,
                         style = MaterialTheme.typography.bodySmall)
                     if (building) LinearProgressIndicator(progress = { progress.coerceIn(0f,1f) }, modifier = Modifier.fillMaxWidth())
+                    if (packing) LinearProgressIndicator(Modifier.fillMaxWidth())
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = {
                             when {
                                 building -> actions.onViewBuild(game)
+                                failed -> actions.onVerify(game)
                                 ready -> actions.onConfigure(game)
                                 else -> actions.onBuild(game)
                             }
-                        }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp)) {
-                            Text(stringResource(if (building) R.string.port_progress else if (ready) R.string.port_export_apk else R.string.port_compile))
+                        }, enabled = !packing && (building || !actions.busy()), modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp)) {
+                            Text(stringResource(when { packing -> R.string.port_cache_packaging; building -> R.string.port_progress; failed -> R.string.port_cache_verify; ready -> R.string.port_export_apk; else -> R.string.port_compile }))
                         }
                         OutlinedButton(onClick = { actions.onConfigure(game) },
                             contentPadding = PaddingValues(horizontal = 10.dp)) {

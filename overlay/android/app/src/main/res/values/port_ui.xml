@@ -28,4 +28,7 @@
     <string name="port_select_first">Choose a source and identify the game first.</string>
     <string name="port_mods_hint">Select RomFS mods to embed in the exported APK. Last enabled wins on conflicting files.</string>
     <string name="port_game_runtime_settings">Driver, frame rate and picture settings are available in the installed game menu.</string>
+    <string name="port_cache_verify">Check cache</string>
+    <string name="port_cache_failed">Compilation failed</string>
+    <string name="port_cache_packaging">Building APK</string>
 </resources>

@@ -28,4 +28,7 @@
     <string name="port_select_first">Сначала выберите исходник и дождитесь определения игры.</string>
     <string name="port_mods_hint">Выберите RomFS-моды для включения в APK. При совпадении файла побеждает последний включённый мод.</string>
     <string name="port_game_runtime_settings">Драйвер, частота кадров и изображение настраиваются в меню установленной игры.</string>
+    <string name="port_cache_verify">Проверить кэш</string>
+    <string name="port_cache_failed">Ошибка компиляции</string>
+    <string name="port_cache_packaging">Сборка APK</string>
 </resources>
