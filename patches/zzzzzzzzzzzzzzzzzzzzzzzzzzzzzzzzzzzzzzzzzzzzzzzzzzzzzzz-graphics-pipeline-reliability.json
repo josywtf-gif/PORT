@@ -1,0 +1,66 @@
+{
+  "nxnative/dm/android/gfx_vk_exec_render_cond.inc": [
+    {
+      "old": "if (pm == 1 || pm == 3) { g_async_pipe = 0; g_sync_pipe_ns = 0; }",
+      "replacement": "// Standalone: compile unknown graphics states on demand instead of omitting draws.\n    if (getenv(\"PORT_STANDALONE\") || pm == 1 || pm == 3) { g_async_pipe = 0; g_sync_pipe_ns = 0; }"
+    }
+  ],
+  "nxnative/dm/android/gfx_vk_exec_pipelines.inc": [
+    {
+      "old": "    uint64_t tb = g_prof_on || g_sync_pipe_ns ? tick() : 0; p = build_pipeline(k, layout, stg); if (g_prof_on) g_prof_ns[0] += tick() - tb; g_vkst.pipes_built++;",
+      "replacement": "    int standalone = getenv(\"PORT_STANDALONE\") != NULL;\n    uint64_t tb = g_prof_on || g_sync_pipe_ns || standalone ? tick() : 0; p = build_pipeline(k, layout, stg); if (g_prof_on) g_prof_ns[0] += tick() - tb; g_vkst.pipes_built++;\n    if (standalone) { static uint64_t ready, failed; uint64_t n = p && p != (void *)1 ? ++ready : ++failed;\n        if (n <= 8 || !(n & (n - 1))) VKLOG(\"PORT graphics on-demand ready=%llu failed=%llu last_ms=%.2f vs=%016llx fs=%016llx\", (unsigned long long)ready, (unsigned long long)failed, (tick()-tb)/1e6, (unsigned long long)k->key[0], (unsigned long long)k->key[1]); }"
+    },
+    {
+      "old": "        if (!nvn_hm_get(&g_pipes, k)) nvn_hm_put(&g_pipes, k, p); else if (p != (void *)1) vkDestroyPipeline(V.dev, p, NULL);",
+      "replacement": "        // A failed speculative build must not poison the live pipeline map.\n        if (p && p != (void *)1) {\n            if (!nvn_hm_get(&g_pipes, k)) nvn_hm_put(&g_pipes, k, p);\n            else vkDestroyPipeline(V.dev, p, NULL);\n        }"
+    },
+    {
+      "old": "    size_t rd = pipe_load(path, &g_pw, &g_pw_n, &cap, &magic), own = g_pw_n, sd = pipe_load(seed, &g_pw, &g_pw_n, &cap, NULL);",
+      "replacement": "    size_t rd = pipe_load(path, &g_pw, &g_pw_n, &cap, &magic), own = g_pw_n, sd = pipe_load(seed, &g_pw, &g_pw_n, &cap, NULL);\n    if (getenv(\"PORT_STANDALONE\")) VKLOG(\"PORT graphics recipes local=%zu seed_new=%zu total=%zu; unobserved states compile on demand\",own,g_pw_n-own,g_pw_n);"
+    }
+  ],
+  "nxnative/dm/android/gfx_vk_pipeline_cache.inc": [
+    {
+      "old": "    if (bytes) VKLOG(\"vk: loaded %zu pipeline-cache bytes for this device, driver and shader chain\",bytes);",
+      "replacement": "    if (bytes) VKLOG(\"vk: loaded %zu pipeline-cache bytes for this device, driver and shader chain\",bytes);\n    else if (getenv(\"PORT_STANDALONE\")) VKLOG(\"PORT pipeline cache cold: file absent, disabled, incompatible or rejected; handle=%d\", V.pcache != VK_NULL_HANDLE);"
+    },
+    {
+      "old": "        memcpy(g_pcache_digest,header.digest,sizeof header.digest);g_pcache_digest_valid=1;g_pcache_migrate=0;",
+      "replacement": "        memcpy(g_pcache_digest,header.digest,sizeof header.digest);g_pcache_digest_valid=1;g_pcache_migrate=0;\n        if (getenv(\"PORT_STANDALONE\")) VKLOG(\"PORT pipeline cache saved: %zu bytes generation=%llu\",bytes,(unsigned long long)generation);"
+    },
+    {
+      "old": "done:\n    if (file) fclose(file);",
+      "replacement": "done:\n    if (getenv(\"PORT_STANDALONE\") && g_pcache_saved != generation) VKLOG(\"PORT pipeline cache remains dirty: generation=%llu saved=%llu; next save can retry\",(unsigned long long)generation,(unsigned long long)g_pcache_saved);\n    if (file) fclose(file);"
+    }
+  ],
+  "nxnative/dm/android/gfx_vk_present.c": [
+    {
+      "old": "    if (w != g_win) { swap_destroy(); g_win = w; }",
+      "replacement": "    if (w != g_win) { if (g_swap && getenv(\"PORT_STANDALONE\")) VKLOG(\"PORT swapchain recreate: window changed\"); swap_destroy(); g_win = w; }"
+    },
+    {
+      "old": "    if (g_swap && ww > 0 && wh > 0 && ((uint32_t)ww != g_sext.width || (uint32_t)wh != g_sext.height)) swap_destroy();",
+      "replacement": "    if (g_swap && ww > 0 && wh > 0 && ((uint32_t)ww != g_sext.width || (uint32_t)wh != g_sext.height)) { if (getenv(\"PORT_STANDALONE\")) VKLOG(\"PORT swapchain recreate: size %ux%u -> %dx%d\",g_sext.width,g_sext.height,ww,wh); swap_destroy(); }"
+    },
+    {
+      "old": "    VkSurfaceCapabilitiesKHR caps; vkGetPhysicalDeviceSurfaceCapabilitiesKHR(V.pd, g_surf, &caps);\n    uint32_t nf = 0; vkGetPhysicalDeviceSurfaceFormatsKHR(V.pd, g_surf, &nf, NULL); VkSurfaceFormatKHR sf[32]; if (nf > 32) nf = 32; vkGetPhysicalDeviceSurfaceFormatsKHR(V.pd, g_surf, &nf, sf);",
+      "replacement": "    VkSurfaceCapabilitiesKHR caps = {0}; VkResult cr = vkGetPhysicalDeviceSurfaceCapabilitiesKHR(V.pd, g_surf, &caps);\n    uint32_t nf = 0; VkSurfaceFormatKHR sf[32];\n    if (cr != VK_SUCCESS || vkGetPhysicalDeviceSurfaceFormatsKHR(V.pd, g_surf, &nf, NULL) != VK_SUCCESS || !nf) { VKLOG(\"PORT surface capabilities or formats unavailable\"); swap_destroy(); return 0; }\n    if (nf > 32) nf = 32;\n    VkResult fr = vkGetPhysicalDeviceSurfaceFormatsKHR(V.pd, g_surf, &nf, sf);\n    if ((fr != VK_SUCCESS && fr != VK_INCOMPLETE) || !nf) { swap_destroy(); return 0; }"
+    },
+    {
+      "old": "    if (want != g_want) { g_want = want; swap_destroy(); if (!swap_make()) return PRESENT_FAILED; }",
+      "replacement": "    if (want != g_want) { if (getenv(\"PORT_STANDALONE\")) VKLOG(\"PORT swapchain recreate: source format %d -> %d\",g_want,want); g_want = want; swap_destroy(); if (!swap_make()) return PRESENT_FAILED; }"
+    },
+    {
+      "old": "    if (r == VK_ERROR_OUT_OF_DATE_KHR) { swap_destroy(); if (mode == PRESENT_SECOND_THIRD) return PRESENT_NO_HISTORY;",
+      "replacement": "    if (r == VK_ERROR_OUT_OF_DATE_KHR) { if (getenv(\"PORT_STANDALONE\")) VKLOG(\"PORT swapchain recreate: acquire out of date\"); swap_destroy(); if (mode == PRESENT_SECOND_THIRD) return PRESENT_NO_HISTORY;"
+    },
+    {
+      "old": "    if (r == VK_ERROR_OUT_OF_DATE_KHR) swap_destroy();\n    else if (r == VK_SUBOPTIMAL_KHR",
+      "replacement": "    if (r == VK_ERROR_OUT_OF_DATE_KHR) { if (getenv(\"PORT_STANDALONE\")) VKLOG(\"PORT swapchain recreate: present out of date\"); swap_destroy(); }\n    else if (r == VK_SUBOPTIMAL_KHR"
+    },
+    {
+      "old": "        VkSurfaceCapabilitiesKHR c; vkGetPhysicalDeviceSurfaceCapabilitiesKHR(V.pd, g_surf, &c);\n        if ((c.currentTransform & (VK_SURFACE_TRANSFORM_ROTATE_90_BIT_KHR | VK_SURFACE_TRANSFORM_ROTATE_270_BIT_KHR)) != (VkSurfaceTransformFlagsKHR)g_pre) swap_destroy();",
+      "replacement": "        VkSurfaceCapabilitiesKHR c = {0};\n        if (vkGetPhysicalDeviceSurfaceCapabilitiesKHR(V.pd, g_surf, &c) == VK_SUCCESS && (c.currentTransform & (VK_SURFACE_TRANSFORM_ROTATE_90_BIT_KHR | VK_SURFACE_TRANSFORM_ROTATE_270_BIT_KHR)) != (VkSurfaceTransformFlagsKHR)g_pre) { if (getenv(\"PORT_STANDALONE\")) VKLOG(\"PORT swapchain recreate: transform %#x -> %#x\",(unsigned)g_pre,(unsigned)c.currentTransform); swap_destroy(); }"
+    }
+  ]
+}
