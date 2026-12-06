@@ -1,0 +1,42 @@
+{
+  "nxnative/dm/host/hle_movie.c": [
+    {
+      "old": "(fmt != MD_FMT_NV12 && !(fmt == MD_FMT_ABGR && mode == MD_MODE_TEX))",
+      "replacement": "(fmt != MD_FMT_NV12 && !(fmt == MD_FMT_ABGR && (mode == 0 || mode == MD_MODE_TEX)))"
+    },
+    {
+      "old": "static void md_format(mdec_t *d, void *md) {",
+      "replacement": "// RGBA CPU frames are packed, unlike the two-plane NV12 layout.\nstatic size_t port_movie_frame_bytes(int fmt, int stride, int slice) {\n    if (stride <= 0 || slice <= 0 || (size_t)stride > 0x7fffffffu / (size_t)slice) return 0;\n    size_t pixels = (size_t)stride * (size_t)slice;\n    if (fmt == MD_FMT_ABGR) return pixels <= 0x7fffffffu / 4 ? pixels * 4 : 0;\n    if (fmt == MD_FMT_NV12) return pixels <= 0x7fffffffu - pixels / 2 ? pixels + pixels / 2 : 0;\n    return 0;\n}\nstatic void port_movie_black_rgba(uint8_t *p, size_t n) {\n    memset(p, 0, n);\n    for (size_t i = 3; i < n; i += 4) p[i] = 255;\n}\nstatic void md_format(mdec_t *d, void *md) {"
+    },
+    {
+      "old": "    G.set_i32(md, \"nv12-y-stride\", stride); G.set_i32(md, \"nv12-y-offset\", 0); G.set_i32(md, \"nv12-uv-offset\", stride * slice);",
+      "replacement": "    if (d->fmt == MD_FMT_ABGR && d->mode == 0) return; // no NV12 planes for packed RGBA\n    G.set_i32(md, \"nv12-y-stride\", stride); G.set_i32(md, \"nv12-y-offset\", 0); G.set_i32(md, \"nv12-uv-offset\", stride * slice);"
+    },
+    {
+      "old": "    *size = stride * slice * 3 / 2; *mode = d->mode;   // the SDK fills the second output with the decoder mode",
+      "replacement": "    size_t need = d->mode == MD_MODE_TEX ? port_movie_frame_bytes(MD_FMT_NV12, stride, slice) : port_movie_frame_bytes(d->fmt, stride, slice);\n    if (!need) return 0x100b;\n    *size = (int)need; *mode = d->mode;   // preserve the existing native-texture size convention"
+    },
+    {
+      "old": "    size_t need = (size_t)stride * slice * 3 / 2, cap = G.cap(buf);",
+      "replacement": "    size_t need = port_movie_frame_bytes(d->fmt, stride, slice), cap = G.cap(buf);\n    if (!need) return 0x100b;"
+    },
+    {
+      "old": "    if (p && cap < need && trust && stride == w && slice == h)",
+      "replacement": "    if (d->fmt == MD_FMT_NV12 && p && cap < need && trust && stride == w && slice == h)"
+    },
+    {
+      "old": "    if (d->out[i].pic && d->out[i].frm) memcpy(p, d->out[i].frm, need);\n    else { memset(p, 16, (size_t)stride * slice); memset(p + (size_t)stride * slice, 128, need - (size_t)stride * slice); }",
+      "replacement": "    if (d->out[i].pic && d->out[i].frm) {\n        if (d->out[i].cap < need) return 0x100b;\n        memcpy(p, d->out[i].frm, need);\n    } else if (d->fmt == MD_FMT_ABGR) {\n        port_movie_black_rgba(p, need);\n    } else {\n        memset(p, 16, (size_t)stride * slice);\n        memset(p + (size_t)stride * slice, 128, need - (size_t)stride * slice);\n    }"
+    },
+    {
+      "old": "    d->cli[i] = buf;   // later frames are copied into this buffer at decode time (md_pump): the intro player never calls here again",
+      "replacement": "    if (d->fmt == MD_FMT_NV12) d->cli[i] = buf;   // legacy RGBA uses the ordinary output buffer lifetime"
+    }
+  ],
+  "nxnative/dm/android/tools/shader_vk.py": [
+    {
+      "old": "    if key in FACTS: j.update(FACTS[key])\n    else: j['no_facts'] = True\n    return j, c1",
+      "replacement": "    if key in FACTS: j.update(FACTS[key])\n    else: j['no_facts'] = True\n    # Verified device binding evidence, keyed by shader content (not a broad\n    # engine or GPU heuristic). Explicit profile facts remain authoritative.\n    port_tex_evidence = {\n        '64414a4bc65d8c8d': ('3', '4'),\n        '958a98f45f54c380': ('0',),\n    }\n    if key in port_tex_evidence:\n        j['tex'] = dict(j.get('tex', {}))\n        for slot in port_tex_evidence[key]:\n            j['tex'].setdefault(slot, 'buffer')\n        print(f\"PORT: verified texture buffer facts {key}: {j['tex']}\", flush=True)\n    return j, c1"
+    }
+  ]
+}
