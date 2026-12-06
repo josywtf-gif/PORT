@@ -1,0 +1,152 @@
+{
+  "nxnative/dm/android/front_android.c": [
+    {
+      "old": "else if (sscanf(line, \"framegen_target=%d\", &v) == 1) atomic_store(&g_set_fg_target, v == 0 || v == 90 ? 0 : 60);",
+      "replacement": "else if (sscanf(line, \"framegen_target=%d\", &v) == 1) atomic_store(&g_set_fg_target, v == 3 ? 3 : v == 0 || v == 90 || v == 2 ? 2 : 60);"
+    },
+    {
+      "old": "int dm_framegen_target(void) { return atomic_load(&g_set_fg_target); }",
+      "replacement": "int dm_framegen_mode(void) { return atomic_load(&g_set_fg_target); }\nint dm_framegen_target(void) { return dm_framegen_mode() == 60 ? 60 : 0; }"
+    },
+    {
+      "old": "    int target = choice ? 0 : 60;\n    if (atomic_exchange(&g_set_fg_target, target) != target) {",
+      "replacement": "    if (choice > 2) return;\n    int target = choice == 0 ? 2 : choice == 1 ? 3 : 60;\n    if (atomic_exchange(&g_set_fg_target, target) != target) {\n        atomic_fetch_add(&g_fps_ver, 1);"
+    },
+    {
+      "old": "menu_set_fg_choice(dm_framegen_target() == 60);",
+      "replacement": "menu_set_fg_choice(dm_framegen_mode() == 2 ? 1 : dm_framegen_mode() == 3 ? 2 : 0);"
+    },
+    {
+      "old": "menu_set_fg_choice(bit == DM_BTN_RIGHT);",
+      "replacement": "menu_set_fg_choice(( (dm_framegen_mode() == 2 ? 0 : dm_framegen_mode() == 3 ? 1 : 2) + (bit == DM_BTN_RIGHT ? 1 : 2)) % 3);"
+    }
+  ],
+  "nxnative/dm/android/overlay_layout.h": [
+    {
+      "old": "return row[2] * 0.30f;",
+      "replacement": "return row[2] * 0.20f;"
+    },
+    {
+      "old": "    if (x < end - 2 * width || x >= end) return -1;\n    return x >= end - width;",
+      "replacement": "    if (x < end - 3 * width || x >= end) return -1;\n    int choice = (int)((x - (end - 3 * width)) / width);\n    return choice > 2 ? 2 : choice;"
+    }
+  ],
+  "nxnative/dm/android/gfx_vk_lsfg.h": [
+    {
+      "old": "void vk_lsfg_submitted(void);",
+      "replacement": "void vk_lsfg_submitted(void);\nint vk_lsfg_can_followup(void);"
+    }
+  ],
+  "nxnative/dm/android/gfx_vk_lsfg.c": [
+    {
+      "old": "    int initialized, ready;",
+      "replacement": "    int initialized, ready, pending_third;"
+    },
+    {
+      "old": ".usage = VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT,",
+      "replacement": ".usage = VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT,"
+    },
+    {
+      "old": "void vk_lsfg_forget(void) { fg.history = 0; }",
+      "replacement": "void vk_lsfg_forget(void) { fg.history = 0; fg.pending_third = 0; }\nint vk_lsfg_can_followup(void) { return fg.ready && fg.pending_third; }"
+    },
+    {
+      "old": "    if (!fg.initialized) initialize_images(cb);\n    VkImageBlit copy = {",
+      "replacement": "    const int follow = interpolate == 3;\n    unsigned slot = follow ? (fg.slot + PLANS - 1) % PLANS : fg.slot;\n    if (follow && !vk_lsfg_can_followup()) return VK_NULL_HANDLE;\n    if (!fg.initialized) initialize_images(cb);\n    // Keep uniform updates ordered on the GPU; no host writes racing in-flight passes.\n    if (interpolate) {\n        VkMemoryBarrier before = {.sType=VK_STRUCTURE_TYPE_MEMORY_BARRIER,\n            .srcAccessMask=VK_ACCESS_UNIFORM_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_TRANSFER_READ_BIT,\n            .dstAccessMask=VK_ACCESS_TRANSFER_WRITE_BIT};\n        vkCmdPipelineBarrier(cb, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 1, &before, 0, NULL, 0, NULL);\n        float fraction = interpolate == 2 ? 1.0f/3.0f : follow ? 2.0f/3.0f : 0.5f;\n        for (unsigned i = 1; i < CONSTANTS; ++i) {\n            lsfg_constants constants = {.first=i==FIRST_GAMMA, .first_secondary=i==FIRST_DELTA,\n                .inverse_scale=2.0f, .timestamp=fraction, .ui_threshold=0.5f};\n            vkCmdUpdateBuffer(cb, fg.constants, i*fg.constant_stride, sizeof constants, &constants);\n        }\n        VkMemoryBarrier after = {.sType=VK_STRUCTURE_TYPE_MEMORY_BARRIER,\n            .srcAccessMask=VK_ACCESS_TRANSFER_WRITE_BIT, .dstAccessMask=VK_ACCESS_UNIFORM_READ_BIT};\n        vkCmdPipelineBarrier(cb, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, 1, &after, 0, NULL, 0, NULL);\n    }\n    fg.pending_third = interpolate == 2;\n    VkImageBlit copy = {"
+    },
+    {
+      "old": "    vkCmdBlitImage(cb, source, VK_IMAGE_LAYOUT_GENERAL, fg.input[fg.slot % 2]->image, VK_IMAGE_LAYOUT_GENERAL, 1, &copy, VK_FILTER_NEAREST);",
+      "replacement": "    if (!follow) vkCmdBlitImage(cb, source, VK_IMAGE_LAYOUT_GENERAL, fg.input[slot % 2]->image, VK_IMAGE_LAYOUT_GENERAL, 1, &copy, VK_FILTER_NEAREST);"
+    },
+    {
+      "old": "    for (unsigned i = 0; i < count; ++i) {\n        const lsfg_job *job = &fg.jobs[fg.slot][i];",
+      "replacement": "    for (unsigned i = follow ? fg.analysis_jobs : 0; i < count; ++i) {\n        const lsfg_job *job = &fg.jobs[slot][i];"
+    }
+  ],
+  "nxnative/dm/android/gfx_vk_present.c": [
+    {
+      "old": "__attribute__((weak)) int dm_framegen_target(void) { return 0; }",
+      "replacement": "__attribute__((weak)) int dm_framegen_target(void) { return 0; }\n__attribute__((weak)) int dm_framegen_mode(void) { return dm_framegen_target() ? 60 : 2; }"
+    },
+    {
+      "old": "case OVM_FG_TARGET: return TR(\"Target FPS\", \"目标帧率\");",
+      "replacement": "case OVM_FG_TARGET: return TR(\"Generation mode\", \"生成模式\");"
+    },
+    {
+      "old": "static const char *ovm_target(int i) { return i ? TR(\"No limit\", \"不限帧\") : \"60 FPS\"; }",
+      "replacement": "static const char *ovm_target(int i) { return i == 0 ? \"x2\" : i == 1 ? \"x3\" : \"60 FPS\"; }"
+    },
+    {
+      "old": "if (i == OVM_FG_TARGET) cw = 2 * ov_menu_fg_choice_width(r);",
+      "replacement": "if (i == OVM_FG_TARGET) cw = 3 * ov_menu_fg_choice_width(r);"
+    },
+    {
+      "old": "            const char *seg[2] = {ovm_seg(it, 0), ovm_seg(it, 1)};",
+      "replacement": "            const char *seg[3] = {ovm_seg(it, 0), ovm_seg(it, 1), ovm_target(2)};\n            int segments = it == OVM_FG_TARGET ? 3 : 2;"
+    },
+    {
+      "old": " : st >> OVM_FG_UNCAPPED_BIT & 1;",
+      "replacement": " : dm_framegen_mode() == 2 ? 0 : dm_framegen_mode() == 3 ? 1 : 2;"
+    },
+    {
+      "old": "x0 = x1 - 2 * segw;",
+      "replacement": "x0 = x1 - segments * segw;"
+    },
+    {
+      "old": "while (ts > 1 && fmaxf(cv_text_w(seg[0], ts), cv_text_w(seg[1], ts)) > segw - sh) ts--;\n            for (int k = 0; k < 2; k++)",
+      "replacement": "while (ts > 1 && fmaxf(fmaxf(cv_text_w(seg[0], ts), cv_text_w(seg[1], ts)), segments == 3 ? cv_text_w(seg[2], ts) : 0) > segw - sh) ts--;\n            for (int k = 0; k < segments; k++)"
+    },
+    {
+      "old": "enum { PRESENT_REAL, PRESENT_CAPTURE, PRESENT_AFTER_MIDPOINT, PRESENT_HISTORY };",
+      "replacement": "enum { PRESENT_REAL, PRESENT_CAPTURE, PRESENT_AFTER_MIDPOINT, PRESENT_HISTORY, PRESENT_CAPTURE_THIRD, PRESENT_SECOND_THIRD };"
+    },
+    {
+      "old": "    if (mode == PRESENT_AFTER_MIDPOINT && !framegen_display_clock()) framegen_wait_followup(period);",
+      "replacement": "    if ((mode == PRESENT_AFTER_MIDPOINT || mode == PRESENT_SECOND_THIRD) && !framegen_display_clock()) framegen_wait_followup(period);\n    if (mode == PRESENT_SECOND_THIRD && !vk_lsfg_can_followup()) return PRESENT_NO_HISTORY;"
+    },
+    {
+      "old": "    int wants_history = mode == PRESENT_CAPTURE || mode == PRESENT_HISTORY;",
+      "replacement": "    int wants_history = mode == PRESENT_CAPTURE || mode == PRESENT_CAPTURE_THIRD || mode == PRESENT_HISTORY;"
+    },
+    {
+      "old": "    int generated = mode == PRESENT_CAPTURE && capture && vk_lsfg_has_history();",
+      "replacement": "    int follow = mode == PRESENT_SECOND_THIRD && vk_lsfg_can_followup();\n    int generated = follow || ((mode == PRESENT_CAPTURE || mode == PRESENT_CAPTURE_THIRD) && capture && vk_lsfg_has_history());"
+    },
+    {
+      "old": "    if (capture) {\n        VkImage midpoint = vk_lsfg_record(cb, source, generated, &midpoint_view);",
+      "replacement": "    if (capture || follow) {\n        int phase = follow ? 3 : generated ? (mode == PRESENT_CAPTURE_THIRD ? 2 : 1) : 0;\n        VkImage midpoint = vk_lsfg_record(cb, source, phase, &midpoint_view);"
+    },
+    {
+      "old": "            period *= 0.5;",
+      "replacement": "            if (!follow) period *= 0.5;"
+    },
+    {
+      "old": "pace_desired(period, generated, mode == PRESENT_AFTER_MIDPOINT)",
+      "replacement": "pace_desired(period, generated, mode == PRESENT_AFTER_MIDPOINT || mode == PRESENT_SECOND_THIRD)"
+    },
+    {
+      "old": "    if (mode == PRESENT_CAPTURE) return PRESENT_NO_HISTORY;",
+      "replacement": "    if (mode == PRESENT_CAPTURE || mode == PRESENT_CAPTURE_THIRD) return PRESENT_NO_HISTORY;"
+    },
+    {
+      "old": "    static int last_goal, last_output, setup_errors;",
+      "replacement": "    int fg_mode = dm_framegen_mode();\n    static int last_goal, last_output, last_mode, setup_errors;"
+    },
+    {
+      "old": "if (goal != last_goal || output_fps != last_output) {",
+      "replacement": "if (goal != last_goal || output_fps != last_output || fg_mode != last_mode) {\n        last_mode = fg_mode;\n        vk_lsfg_forget();"
+    },
+    {
+      "old": "eligible ? fmin(vote * 0.5, 1.0 / 60) : vote",
+      "replacement": "eligible ? fmin(vote / (fg_mode == 3 ? 3 : 2), 1.0 / 60) : vote"
+    },
+    {
+      "old": "    if (mode == PRESENT_REAL) { vk_lsfg_forget(); g_fg_cpu_present_ns = 0; }",
+      "replacement": "    // Only attempt a triple when the measured input interval has three physical display slots.\n    // Otherwise use the existing bounded x2 path; never queue a third image to chase a number.\n    if (mode == PRESENT_CAPTURE && fg_mode == 3 && refresh_ns &&\n        g_fg_cadence.interval_ns >= 2.98 * refresh_ns) {\n        mode = PRESENT_CAPTURE_THIRD;\n        step = fmax(g_fg_cadence.interval_ns / 3.0, (double)refresh_ns) / 1e9;\n    }\n    if (mode == PRESENT_REAL) { vk_lsfg_forget(); g_fg_cpu_present_ns = 0; }"
+    },
+    {
+      "old": "        if (!swap_make() || present_window(im, crop, step, ticket, PRESENT_AFTER_MIDPOINT) == PRESENT_FAILED)\n            outcome = FG_PRESENT_FAILED;",
+      "replacement": "        if (mode == PRESENT_CAPTURE_THIRD) {\n            if (!swap_make() || present_window(im, crop, step, 0, PRESENT_SECOND_THIRD) != PRESENT_GENERATED) {\n                outcome = FG_PRESENT_FAILED;\n                vk_lsfg_forget();\n            }\n        }\n        // The real frame is always submitted, including after a failed second generated frame.\n        if (!swap_make() || present_window(im, crop, step, ticket, PRESENT_AFTER_MIDPOINT) == PRESENT_FAILED)\n            outcome = FG_PRESENT_FAILED;"
+    }
+  ]
+}
