@@ -1,0 +1,36 @@
+{
+  "android/app/src/main/java/com/nx/android/data/LogBundle.kt": [
+    {
+      "old": "out: File, tag: String = \"\"): File? =\n        build(deviceText(context), AppVersion.of(context), work, buildLogs, out, tag, File(context.filesDir, \"nx2a/port_exit.txt\"))",
+      "replacement": "out: File, tag: String = \"\", selectedBuild: Boolean = false): File? =\n        build(deviceText(context), AppVersion.of(context), work, buildLogs, out, tag, File(context.filesDir, \"nx2a/port_exit.txt\"), selectedBuild)"
+    },
+    {
+      "old": "portStatus: File? = null): File? {\n        val stages = stageLogs(work)\n        val main = AppLog.logFile()?.takeIf",
+      "replacement": "portStatus: File? = null, selectedBuild: Boolean = false): File? {\n        val title = if (selectedBuild) selectedTitle(buildLogs) else null\n        val stages = if (selectedBuild && title == null) emptyList() else stageLogs(work, title)\n        val main = AppLog.logFile()?.takeIf { !selectedBuild }?.takeIf"
+    },
+    {
+      "old": "portStatus?.takeIf { it.isFile && it.length() > 0 }",
+      "replacement": "portStatus?.takeIf { !selectedBuild && it.isFile && it.length() > 0 }"
+    },
+    {
+      "old": "private fun stageLogs(work: File): List<Pair<String, File>> {",
+      "replacement": "// An unambiguous title from the selected build's own log, never a guess from its filename.\n    private fun selectedTitle(buildLogs: List<Pair<String, File>>): String? {\n        val log = buildLogs.singleOrNull()?.second ?: return null\n        val profile = Regex(\"\"\"^\\s*(?:\\[[^]]+\\]\\s*)?game profile:\\s+([0-9A-Fa-f]{16})(?:\\s|$)\"\"\")\n        val ids = runCatching {\n            log.bufferedReader().useLines { lines ->\n                lines.take(20000).mapNotNull { profile.find(it)?.groupValues?.get(1)?.uppercase(Locale.ROOT) }.toSet()\n            }\n        }.getOrNull() ?: return null\n        return ids.singleOrNull()\n    }\n\n    private fun stageLogs(work: File, title: String? = null): List<Pair<String, File>> {"
+    },
+    {
+      "old": "        for (folder in folders) {\n            val logs = File(folder, \"logs\")",
+      "replacement": "        for (folder in folders) {\n            if (title != null && !folder.name.equals(\"${title}_build\", ignoreCase = true)) continue\n            val logs = File(folder, \"logs\")"
+    }
+  ],
+  "android/app/src/main/java/com/nx/android/MainActivity.kt": [
+    {
+      "old": "bundleDir(), \"$safeName-${id.take(8)}\")",
+      "replacement": "bundleDir(), \"$safeName-${id.take(8)}\", selectedBuild = true)"
+    }
+  ],
+  "android/app/src/test/java/com/nx/android/data/LogBundleTest.kt": [
+    {
+      "old": "    @Test\n    fun aBigStageLogIsCutToItsTail()",
+      "replacement": "    @Test\n    fun selectedBuildOnlyIncludesItsOwnStageLogs() {\n        val work = tmp(\"work\")\n        val out = tmp(\"out\")\n        AppLog.init(tmpFile(\"log.txt\", \"unrelated app log\"))\n        stageLog(work, \"01002FC00412C000\", \"extract.log\", \"selected\")\n        stageLog(work, \"0100CCF012E9A000\", \"extract.log\", \"other\")\n        val log = tmpFile(\"build.log\", \"[00:14:10] game profile: 01002FC00412C000 Little Nightmares\")\n        val status = tmpFile(\"status.txt\", \"unrelated status\")\n        fun names() = ZipFile(LogBundle.build(\"device\", \"test\", work, listOf(\"selected.log\" to log),\n            out, \"selected\", status, selectedBuild = true)!!).use { z -> z.entries().toList().map { it.name }.toSet() }\n        assertEquals(setOf(\"device.txt\", \"builds/selected.log\", \"stage-logs/01002FC00412C000_build/extract.log\"), names())\n        log.writeText(\"unknown game\")\n        assertEquals(setOf(\"device.txt\", \"builds/selected.log\"), names())\n        log.writeText(\"game profile: 01002FC00412C000 A\\ngame profile: 0100CCF012E9A000 B\")\n        assertEquals(setOf(\"device.txt\", \"builds/selected.log\"), names())\n    }\n\n    @Test\n    fun aBigStageLogIsCutToItsTail()"
+    }
+  ]
+}
