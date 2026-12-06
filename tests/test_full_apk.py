@@ -60,6 +60,7 @@ with tempfile.TemporaryDirectory() as t:
         assert "port-graphics-mode" not in z.namelist()
         assert b"PORT_MOVIE_SOFTWARE_AVC=" not in z.read("env.txt")
         assert b"PORT_AUDIO_LOW_LATENCY=" not in z.read("env.txt")
+        assert b"DM_AUDREN_CATCHUP_FRAMES=" not in z.read("env.txt")
         assert z.read("Lossless.dll")==dll
         assert z.read("RomFS/file.bin")==b"asset"*1000
         assert z.read("port-mod/file.bin")==b"mod"
@@ -76,6 +77,9 @@ with tempfile.TemporaryDirectory() as t:
     assert p.graphics_compatibility_default({}) == 0
     (data/"nx2a-data.json").write_text(json.dumps({"title_id":"01002FC00412C000","package":"test.game","name":"Synthetic"}))
     (profile/"shader_map.tsv.conflicts.tsv").write_text("# empty\ndm_ctl_sha16\tchosen_pc\tclass\tcandidates\trecords\n")
+    # Replace an inherited setting without duplicate env rows.
+    with (data/"env.txt").open("a") as env:
+        env.write("DM_AUDREN_CATCHUP_FRAMES=9999\n")
     compat_cache=d/"compat.zip"
     compat_size=p.cache_zip(data,romfs,mod,compat_cache,"test.port.game")
     assert p.verify_payload(compat_cache,compat_size,"test.port.game")
@@ -83,6 +87,7 @@ with tempfile.TemporaryDirectory() as t:
         assert z.read("port-graphics-mode")==b"2"
         assert b"PORT_MOVIE_SOFTWARE_AVC=1\n" in z.read("env.txt")
         assert b"PORT_AUDIO_LOW_LATENCY=0\n" in z.read("env.txt")
+        assert [row for row in z.read("env.txt").splitlines() if row.startswith(b"DM_AUDREN_CATCHUP_FRAMES=")] == [b"DM_AUDREN_CATCHUP_FRAMES=200"]
         audit=json.loads(z.read("port-readiness.json"))
         assert audit["shader_conflicts"][0]["nonempty_lines"]==0
         assert audit["warning_count"]==0
