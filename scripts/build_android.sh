@@ -33,4 +33,4 @@ python3 "$dest/tests/test_shader_exact_offsets.py"
 python3 "$dest/tests/test_vk_present_timing.py"
 bash packaging/android-apk/build_apk.sh debug --payload-ref HEAD --edge-ref HEAD
 cd android
-./gradlew :app:testDebugUnitTest --tests 'com.nx.android.data.ModsTest' --tests 'com.nx.android.data.LogBundleTest' --tests 'com.nx.android.game.SharedLosslessTest' --console=plain
+./gradlew :app:testDebugUnitTest --tests 'com.nx.android.data.ModsTest' --tests 'com.nx.android.data.LogBundleTest' --tests 'com.nx.android.game.SharedLosslessTest' --tests 'com.nx.android.domain.LibraryLogicTest' --console=plain

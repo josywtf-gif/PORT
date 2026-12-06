@@ -1,0 +1,30 @@
+{
+  "android/app/src/main/java/com/nx/android/domain/GameTypes.kt": [
+    {
+      "old": "    val source: File? get() = sourcePath?.let { File(it) }?.takeIf { it.isFile }",
+      "replacement": "    // A source can be the original archive or the selected directory of base/update/DLC archives.\n    val source: File? get() = sourcePath?.takeIf { it.isNotBlank() }?.let { File(it) }\n        ?.takeIf { (it.isFile || it.isDirectory) && it.canRead() }"
+    }
+  ],
+  "android/app/src/main/java/com/nx/android/feature/library/LibraryScreen.kt": [
+    {
+      "old": "        val src = e.source\n        if (src != null) {",
+      "replacement": "        val src = e.source\n        if (verify && src == null) {\n            actions.onToast(\"Сохранённый источник игры недоступен. Верните исходные файлы или измените источник в разделе компиляции. Кэш сохранён.\")\n            return\n        }\n        if (src != null) {"
+    }
+  ],
+  "android/app/src/main/java/com/nx/android/feature/gamedetail/GameDetailScreen.kt": [
+    {
+      "old": "    val verifyExisting = e.pack != null || (e.source != null && port.history.any {\n        it.game == e.source?.absolutePath && it.phase == com.nx.android.domain.porting.PortPhase.FAILED\n    })",
+      "replacement": "    val verifyExisting = e.pack != null || com.nx.android.domain.PortCacheRecovery.failed(e.sourcePath, port.history)"
+    },
+    {
+      "old": "        val src = e.source\n        if (src != null) {",
+      "replacement": "        val src = e.source\n        if (verify && src == null) {\n            actions.onToast(\"Сохранённый источник игры недоступен. Верните исходные файлы или измените источник в разделе компиляции. Кэш сохранён.\")\n            return\n        }\n        if (src != null) {"
+    }
+  ],
+  "android/app/src/test/java/com/nx/android/domain/LibraryLogicTest.kt": [
+    {
+      "old": "    private fun port(hostExists: Boolean): Ported {",
+      "replacement": "    @Test\n    fun `remembered directory with base update and DLC is restored as the original source`() {\n        val dir = tmpDir()\n        try {\n            File(dir, \"base.nsp\").writeText(\"base\")\n            File(dir, \"update.nsz\").writeText(\"update\")\n            File(dir, \"dlc.nsp\").writeText(\"dlc\")\n            val remembered = entry(source = dir.absolutePath)\n            assertEquals(dir, remembered.source)\n            assertEquals(setOf(\"base.nsp\", \"update.nsz\", \"dlc.nsp\"),\n                remembered.source!!.list()!!.toSet())\n            dir.deleteRecursively()\n            assertNull(remembered.source)\n            assertEquals(dir.absolutePath, remembered.sourcePath)\n        } finally {\n            dir.deleteRecursively()\n        }\n    }\n\n    @Test\n    fun `remembered single archive is still restored`() {\n        val file = File.createTempFile(\"port-source\", \".nsp\")\n        try {\n            assertEquals(file, entry(source = file.absolutePath).source)\n        } finally {\n            file.delete()\n        }\n        assertNull(entry(source = file.absolutePath).source)\n        assertNull(entry(source = \"\").source)\n        assertNull(entry(source = null).source)\n    }\n\n    private fun port(hostExists: Boolean): Ported {"
+    }
+  ]
+}
