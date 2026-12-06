@@ -2,6 +2,8 @@
 """Regression checks against the materialized PORT source."""
 from pathlib import Path
 import sys
+import re
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -55,6 +57,47 @@ class Startup(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "non-contiguous"):
                 pre.capture(host, root/"patched", root/"romfs", None, root/"table",
                     root/"captures", root/"temp", root/"probe.log", {}, require_present=True)
+
+    def test_sdk3_movie_constructor_abi(self):
+        source = (root / "nxnative/dm/host/hle_movie.c").read_text()
+        adapters = []
+        for variant in ("C1", "C2"):
+            symbol = "_ZN5movie7Decoder" + variant + "ENS_11DecoderTypeENS_19DecoderOutputFormatE"
+            self.assertEqual(source.count('HLE_FORCE("' + symbol + '"'), 1)
+            match = re.search(r'HLE_FORCE\("' + re.escape(symbol) +
+                r'".*?\n\}', source, re.S)
+            self.assertIsNotNone(match)
+            adapters.append(match.group())
+        # Compile and call the real adapter bodies against a recording host
+        # constructor, checking self, codec, output and deterministic defaults.
+        harness = r"""
+#include <assert.h>
+static void **got_self;
+static int got_type, got_fmt, got_mode, got_prio, calls;
+static void h_movie_Decoder(void **self, int type, int fmt, int mode, int prio) {
+    got_self = self; got_type = type; got_fmt = fmt;
+    got_mode = mode; got_prio = prio; ++calls;
+}
+#define HLE_FORCE(symbol, why, ret, fn, ...) static ret fn(__VA_ARGS__)
+""" + "\n".join(adapters) + r"""
+int main(void) {
+    void *obj[2] = {0};
+    h_movie_Decoder3C1(obj, 1, 4);
+    assert(calls == 1 && got_self == obj && got_type == 1 && got_fmt == 4);
+    assert(got_mode == 0 && got_prio == 0);
+    h_movie_Decoder3C2(obj, 3, 4);
+    assert(calls == 2 && got_self == obj && got_type == 3 && got_fmt == 4);
+    assert(got_mode == 0 && got_prio == 0);
+    return 0;
+}
+"""
+        with tempfile.TemporaryDirectory() as work:
+            src = Path(work) / "movie_abi.c"
+            exe = Path(work) / "movie_abi"
+            src.write_text(harness)
+            subprocess.run(["cc", "-std=c99", "-Wall", "-Wextra", "-Werror",
+                            str(src), "-o", str(exe)], check=True)
+            subprocess.run([str(exe)], check=True)
 
     def test_plain_success_keeps_existing_profile(self):
         with patch.object(pre, "capture", return_value=(0,"ok")):
