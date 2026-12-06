@@ -2,7 +2,7 @@ import hashlib, struct, tempfile, unittest, zipfile, sys, zlib
 from pathlib import Path
 sys.path.insert(0, str(Path(sys.argv.pop(1))))
 from porter.port_capture_import import import_captures
-from porter.port_shader_preflight import capture
+from porter.port_shader_preflight import capture, recover_capture
 from pathlib import Path
 # Tools are copied into the prepared upstream tree by the normal build.
 sys.path.insert(0,str(Path(__import__("porter").__file__).resolve().parents[1]/"nxnative/dm/gfx/tools"))
@@ -61,6 +61,26 @@ class ImportTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "CRASH sig=11"):
                     capture(host,root,root,None,root/"map",root/"captures",work,root/"log",dict(__import__("os").environ),require_present=True,timeout=5)
                 self.assertFalse(work.exists())
+
+    def test_recovery_is_signature_gated_bounded_and_opt_in(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d); host=root/"host"; work=root/"scratch"; log=root/"log"
+            import os
+            def invoke():
+                return recover_capture(host,root,root,None,root/"map",root/"captures",work,log,dict(os.environ),timeout=5)
+            host.write_text("#!"+sys.executable+"\nprint('PORT_PREFLIGHT_PRESENT 120')\n")
+            self.assertEqual(invoke()[2], {})
+            self.assertFalse((root/"log-sparse").exists())
+            host.write_text("#!"+sys.executable+"\nimport os\nif os.getenv('DM_PORT_SPARSE_RETRY') != '1':\n print('[RED] MapVirtual: non-contiguous mapping')\n raise SystemExit(139)\nprint('PORT_PREFLIGHT_PRESENT 120')\n")
+            self.assertEqual(invoke()[2], {"DM_PORT_SPARSE_RETRY":"1"})
+            self.assertTrue((root/"log-sparse").exists())
+            (root/"log-sparse").unlink()
+            host.write_text("#!"+sys.executable+"\nprint('unrelated crash')\nraise SystemExit(139)\n")
+            with self.assertRaises(ValueError): invoke()
+            self.assertFalse((root/"log-sparse").exists())
+            host.write_text("#!"+sys.executable+"\nprint('[RED] MapVirtual: non-contiguous mapping')\nraise SystemExit(139)\n")
+            with self.assertRaises(ValueError): invoke()
+            self.assertFalse(work.exists())
 
     def test_existing_nvn_progress_is_recognized(self):
         with tempfile.TemporaryDirectory() as d:
