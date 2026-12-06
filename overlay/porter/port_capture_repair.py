@@ -87,7 +87,7 @@ def prepare(data, romfs, tid, temp, jobs, emit, mod=None):
     # to the player's real saves or the installed game's filesystem.
     for row in (data / "env.txt").read_text(encoding="utf-8").splitlines():
         k, sep, v = row.partition("=")
-        if sep and k in {"DM_ROMFS_ZSTD", "DM_LANG", "DM_LANG_SUPPORTED", "DM_SHARED_FONT", "DM_SHARED_FONT_EXT"}:
+        if sep and k in {"DM_ROMFS_ZSTD", "DM_PORT_SPARSE_RETRY", "DM_LANG", "DM_LANG_SUPPORTED", "DM_SHARED_FONT", "DM_SHARED_FONT_EXT"}:
             env[k] = v
     try:
         count, detail = discover(hostdir / "dmhost", data / "mods", romfs, data / "aoc",
