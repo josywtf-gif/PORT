@@ -1,0 +1,24 @@
+{
+  "nxnative/dm/android/gfx_vk_exec_pipelines.inc": [
+    {
+      "old": "static FILE *g_prec;",
+      "replacement": "static FILE *g_prec;\nstatic int g_prec_failed; // atomic: writer publishes a permanent I/O failure for this session"
+    },
+    {
+      "old": "        fwrite(b, sizeof *b, (size_t)n, g_prec); fflush(g_prec);",
+      "replacement": "        if (fwrite(b, sizeof *b, (size_t)n, g_prec) != (size_t)n || fflush(g_prec) != 0) {\n            __atomic_store_n(&g_prec_failed, 1, __ATOMIC_RELEASE);\n            VKLOG(\"PORT graphics recipes: append failed; preserving readable records for next launch\");\n            return NULL;\n        }"
+    },
+    {
+      "old": "    nvn_hm_put(&g_rec_seen, k, (void *)1);\n    if (!g_precw_on) { g_precw_on = 1; pthread_t t; pthread_attr_t a; pthread_attr_init(&a); pthread_attr_setdetachstate(&a, PTHREAD_CREATE_DETACHED); pthread_create(&t, &a, pipe_record_thread, NULL); pthread_attr_destroy(&a); }\n    if (g_precq_n < PREC_Q) g_precq[g_precq_n++] = *k;   // (a full queue drops the record: that pipeline is only not prewarmed next time)",
+      "replacement": "    if (__atomic_load_n(&g_prec_failed, __ATOMIC_ACQUIRE)) { pthread_mutex_unlock(&g_precq_mu); return; }\n    if (!g_precw_on) { pthread_t t; pthread_attr_t a; pthread_attr_init(&a); pthread_attr_setdetachstate(&a, PTHREAD_CREATE_DETACHED); int err = pthread_create(&t, &a, pipe_record_thread, NULL); pthread_attr_destroy(&a); if (err) { VKLOG(\"PORT graphics recipes: writer unavailable (%d)\",err); pthread_mutex_unlock(&g_precq_mu); return; } g_precw_on = 1; }\n    if (g_precq_n >= PREC_Q) { static unsigned dropped; if (++dropped == 1 || !(dropped & (dropped - 1))) VKLOG(\"PORT graphics recipes: queue full, dropped=%u\",dropped); pthread_mutex_unlock(&g_precq_mu); return; }\n    g_precq[g_precq_n++] = *k;\n    nvn_hm_put(&g_rec_seen, k, (void *)1);"
+    },
+    {
+      "old": "        nvn_hm_put(&g_rec_seen, &k, (void *)1);\n        if (*n == *cap) { size_t c = *cap ? *cap * 2 : 1024; pkey *a = realloc(*arr, c * sizeof(pkey)); if (!a) break; *arr = a; *cap = c; }\n        (*arr)[(*n)++] = k;",
+      "replacement": "        if (*n == *cap) { size_t c = *cap ? *cap * 2 : 1024; pkey *a = realloc(*arr, c * sizeof(pkey)); if (!a) { __atomic_store_n(&g_prec_failed, 1, __ATOMIC_RELEASE); break; } *arr = a; *cap = c; }\n        (*arr)[(*n)++] = k;\n        nvn_hm_put(&g_rec_seen, &k, (void *)1);"
+    },
+    {
+      "old": "    g_prec = fopen(path, \"wb\"); if (g_prec) { fwrite(hdr, sizeof hdr, 1, g_prec); if (g_pw_n) fwrite(g_pw, sizeof(pkey), g_pw_n, g_prec); fflush(g_prec); }",
+      "replacement": "    // Rewrite transactionally: a failed allocation or interrupted compaction must not erase the old recipes.\n    char partial[1056]; int pn = snprintf(partial, sizeof partial, \"%s.part\", path);\n    if (!__atomic_load_n(&g_prec_failed, __ATOMIC_ACQUIRE) && pn > 0 && (size_t)pn < sizeof partial) {\n        FILE *out = fopen(partial, \"wb\");\n        if (out) {\n            int ok = fwrite(hdr, sizeof hdr, 1, out) == 1;\n            if (ok && g_pw_n) ok = fwrite(g_pw, sizeof(pkey), g_pw_n, out) == g_pw_n;\n            if (fflush(out) != 0) ok = 0;\n            if (fclose(out) != 0) ok = 0;\n            if (ok && rename(partial, path) == 0) g_prec = fopen(path, \"ab\");\n            else remove(partial);\n        }\n    }\n    if (!g_prec) VKLOG(\"PORT graphics recipes: record unavailable; existing file not truncated\");"
+    }
+  ]
+}

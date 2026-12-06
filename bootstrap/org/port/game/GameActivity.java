@@ -171,6 +171,9 @@ public class GameActivity extends NativeActivity {
                     writeReportFile(zip,root,"log.txt",128L*1024*1024,m);
                     writeReportFile(zip,root,"port-warm-status",4096,m);
                     writeReportFile(zip,root,"port-readiness.json",8L*1024*1024,m);
+                    // Recipes are portable pipeline state, not the driver-specific binary cache.
+                    writeReportFile(zip,root,"vk_pipelines.bin",16L*1024*1024,m);
+                    writeReportFile(zip,root,"vk_compute_pipes.bin",4L*1024*1024,m);
                     zip.putNextEntry(new java.util.zip.ZipEntry("summary.txt"));
                     zip.write(m.toString().getBytes(StandardCharsets.UTF_8)); zip.closeEntry();
                 }
