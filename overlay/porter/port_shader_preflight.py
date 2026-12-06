@@ -61,7 +61,7 @@ def capture(host, patched, romfs, aoc, table, dest, work, log, base_env, known=N
                 # Older/null hosts report the NVN frame counter rather than the backend marker.
                 match = re.search(r"\[nvn\] (?:timing|on-screen) up to frame (\d+):", line)
                 if match: frames = max(frames, int(match[1]))
-                if re.search(r"\bCRASH sig=\d+\b", line):
+                if re.search(r"\bCRASH sig=\d+\b", line) or "PORT_AUDREN_ABI_UNVERIFIED" in line:
                     fatal = line.strip()[:500]
                 if "PORT_PREFLIGHT_CAPTURE_LIMIT" in line or "PORT_PREFLIGHT_CAPTURE_WRITE_ERROR" in line: capture_failed = True
         if capture_failed: raise ValueError("Shader discovery reached a capture limit or write failure")
