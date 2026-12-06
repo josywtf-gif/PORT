@@ -165,6 +165,14 @@
     {
       "old": "    assert(framegen_followup_deadline(1000000000ull, .025) == 1025000000ull);\n    assert(forgets > 0);",
       "replacement": "    fail_setup = 0; available = 1; goal = 0; test_mode = 3;\n    platform_refresh = 11111111; third_frames = 0; run_frames();\n    assert(captures > 0 && third_frames == captures && followups == captures);\n    platform_refresh = 16666667; third_frames = 0; run_frames();\n    assert(captures > 0 && third_frames == 0 && followups == captures);\n    assert(framegen_followup_deadline(1000000000ull, .025) == 1025000000ull);\n    assert(forgets > 0);"
+    },
+    {
+      "old": "#include <assert.h>\n#include <stdint.h>\ntypedef int VkImage, VkImageView;",
+      "replacement": "#include <assert.h>\n#include <stdint.h>\n#include <math.h>\n#define PRESENT_CAPTURE_THIRD 4\ntypedef int VkImage, VkImageView;"
+    },
+    {
+      "old": "    int capture = generated, cb = 0, k = 0, ticket = 1; double period = 1.0/30;",
+      "replacement": "    int capture = generated, follow = 0, mode = 1, cb = 0, k = 0, ticket = 1; double period = 1.0/30;"
     }
   ]
 }
