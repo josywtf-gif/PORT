@@ -11,14 +11,38 @@
   ],
   "android/app/src/main/java/com/nx/android/feature/gamedetail/GameDetailScreen.kt": [
     {
-      "old": "text = { Text(locale.str(R.string.lib_rebuild_port_action)) },",
-      "replacement": "text = { Text(if (e.pack != null) \"Проверить компиляцию\" else locale.str(R.string.lib_rebuild_port_action)) },"
+      "old": "    fun build() {\n        val src = e.source\n        if (src != null) {\n            lib.buildsTarget = src",
+      "replacement": "    val verifyExisting = e.pack != null || (e.source != null && port.history.any {\n        it.game == e.source?.absolutePath && it.phase == com.nx.android.domain.porting.PortPhase.FAILED\n    })\n    fun build(verify: Boolean = false) {\n        val src = e.source\n        if (src != null) {\n            lib.verifyCompilationTarget = if (verify) src.absolutePath to e.titleId else null\n            lib.buildsTarget = src"
+    },
+    {
+      "old": "                        lib.buildsTarget = f; onClose(); onGoBuilds()",
+      "replacement": "                        lib.verifyCompilationTarget = if (verify) f.absolutePath to e.titleId else null\n                        lib.buildsTarget = f; onClose(); onGoBuilds()"
+    },
+    {
+      "old": "text = { Text(locale.str(R.string.lib_rebuild_port_action)) },\n                                leadingIcon = { Icon(Icons.Filled.Build, null, Modifier.size(18.dp)) },\n                                onClick = { menuOpen = false; build() },",
+      "replacement": "text = { Text(if (verifyExisting) \"Проверить компиляцию\" else locale.str(R.string.lib_rebuild_port_action)) },\n                                leadingIcon = { Icon(Icons.Filled.Build, null, Modifier.size(18.dp)) },\n                                enabled = !port.running && !exportState.running && !deepBusy,\n                                onClick = { menuOpen = false; build(verifyExisting) },"
     }
   ],
   "android/app/src/main/java/com/nx/android/feature/builds/BuildsScreen.kt": [
     {
+      "old": "    val info = viewModel.gameInfo.info\n\n    // 几张卡",
+      "replacement": "    val info = viewModel.gameInfo.info\n    val verify = lib.verifyCompilationTarget\n    val reading = viewModel.gameInfo.reading\n    androidx.compose.runtime.DisposableEffect(f.absolutePath) {\n        onDispose {\n            if (lib.verifyCompilationTarget?.first == f.absolutePath) lib.verifyCompilationTarget = null\n        }\n    }\n    LaunchedEffect(verify, reading, info, canStart, cfg) {\n        if (verify?.first == f.absolutePath && !reading) {\n            // Consume before starting: recompositions or a failed start cannot launch a second task.\n            lib.verifyCompilationTarget = null\n            when {\n                !canStart -> actions.onToast(\"Проверка не запущена: проверьте доступ к файлу и инструменты компиляции.\")\n                info == null || !info.titleId.equals(verify.second, ignoreCase = true) ->\n                    actions.onToast(\"Проверка не запущена: не подтверждён Title ID исходной игры.\")\n                else -> {\n                    val effective = BuildOptions.withExperimental(cfg, info) ?: cfg\n                    lib.setConfig(f, effective)\n                    actions.onStartPort(f, effective)\n                }\n            }\n        }\n    }\n\n    // 几张卡"
+    },
+    {
       "old": "CapsuleButton(stringResource(R.string.builds_start_action), {\n                    actions.onStartPort(f, cfg)",
-      "replacement": "CapsuleButton(if (status == GameStatus.DONE) \"Проверить компиляцию\" else stringResource(R.string.builds_start_action), {\n                    actions.onStartPort(f, cfg)"
+      "replacement": "CapsuleButton(if (status == GameStatus.DONE) \"Проверить компиляцию\" else stringResource(R.string.builds_start_action), {\n                    lib.verifyCompilationTarget = null\n                    actions.onStartPort(f, cfg)"
+    }
+  ],
+  "android/app/src/main/java/com/nx/android/appstate/LibraryState.kt": [
+    {
+      "old": "    var buildsTarget by mutableStateOf<File?>(null)",
+      "replacement": "    var buildsTarget by mutableStateOf<File?>(null)\n    // One-shot request bound to the exact selected source and title ID.\n    var verifyCompilationTarget by mutableStateOf<Pair<String, String>?>(null)"
+    }
+  ],
+  "android/app/src/main/java/com/nx/android/feature/builds/BuildsViewModel.kt": [
+    {
+      "old": "    fun setTarget(file: File?, config: GameConfig? = null, savedConfigMissing: Boolean = false) {\n        selectedBuildId = \"\"",
+      "replacement": "    fun setTarget(file: File?, config: GameConfig? = null, savedConfigMissing: Boolean = false) {\n        if (library.verifyCompilationTarget?.first != file?.absolutePath) library.verifyCompilationTarget = null\n        selectedBuildId = \"\""
     }
   ]
 }
